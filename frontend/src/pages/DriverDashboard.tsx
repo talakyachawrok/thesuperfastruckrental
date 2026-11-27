@@ -2,582 +2,649 @@ import React, { useState } from 'react';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
 import { LoadRequest, Booking, Truck } from '../types';
-import { POPULAR_CITIES } from '../data/mockData';
+import { POPULAR_CITIES, INDIAN_TRUCK_METADATA } from '../data/mockData';
 import { DriverOfferModal } from '../components/loads/DriverOfferModal';
 import { TrackingMilestoneModal } from '../components/bookings/TrackingMilestoneModal';
 import { 
   Truck as TruckIcon, 
   MapPin, 
-  DollarSign, 
   Calendar, 
   ShieldCheck, 
-  PlusCircle, 
   CheckCircle2, 
   Clock, 
   RotateCcw, 
   Sparkles, 
-  Zap, 
-  Scale, 
-  Box, 
-  ChevronRight,
+  Search, 
+  ArrowRight,
   TrendingUp,
-  Settings,
-  Phone
+  Phone,
+  Eye,
+  Check,
+  Zap,
+  Navigation
 } from 'lucide-react';
 
 export const DriverDashboard: React.FC = () => {
   const { user } = useAuth();
-  const { loads, trucks, bookings, toggleTruckAvailability, addNewTruck, updateBookingMilestone } = useData();
+  const { loads, trucks, bookings, toggleTruckAvailability, updateBookingMilestone, addToast } = useData();
 
-  // Find driver's truck or default to first
+  // Selected or active driver truck
   const myTruck = trucks.find(t => t.driverId === user?.id) || trucks[0];
 
-  const [activeTab, setActiveTab] = useState<'loads' | 'trips' | 'truck' | 'earnings'>('loads');
+  // SECTION 5: "WHERE ARE YOU GOING?" Form state
+  const [currentLocation, setCurrentLocation] = useState('Guwahati, Assam');
+  const [destination, setDestination] = useState('Dibrugarh, Assam');
+  const [selectedTruckName, setSelectedTruckName] = useState('10 Wheeler Truck');
+  const [availableFromDate, setAvailableFromDate] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    return d.toISOString().split('T')[0];
+  });
+
+  const [hasSearched, setHasSearched] = useState(true);
+  const [activeTab, setActiveTab] = useState<'loads' | 'trips' | 'earnings'>('loads');
+
+  // Modals & detail view state
   const [selectedLoadForOffer, setSelectedLoadForOffer] = useState<LoadRequest | null>(null);
+  const [selectedLoadForDetails, setSelectedLoadForDetails] = useState<LoadRequest | null>(null);
   const [selectedBookingForTracking, setSelectedBookingForTracking] = useState<Booking | null>(null);
 
-  // Return route toggle state
-  const [isReturningEmpty, setIsReturningEmpty] = useState(myTruck?.returnTripMatch?.isReturningEmpty ?? true);
-  const [emptyReturnOrigin, setEmptyReturnOrigin] = useState('Guwahati, Assam');
-  const [emptyReturnDest, setEmptyReturnDest] = useState('Tinsukia, Assam');
+  // Return load claimed state
+  const [claimedReturnId, setClaimedReturnId] = useState<string | null>(null);
 
-  // Filter loads that are open or bids_received
-  const availableLoads = loads.filter(l => l.status === 'open' || l.status === 'bids_received');
-  
-  // Driver's active bookings
+  // Available open loads
+  const openLoads = loads.filter(l => l.status === 'open' || l.status === 'bids_received');
+
+  // Smart matching filter
+  const matchingLoads = openLoads.filter(l => {
+    // If destination matches or generic match
+    const matchesDest = l.destinationCity.toLowerCase().includes(destination.split(',')[0].toLowerCase().trim()) ||
+      l.originCity.toLowerCase().includes(currentLocation.split(',')[0].toLowerCase().trim());
+    return matchesDest;
+  });
+
+  const displayedMatchingLoads = matchingLoads.length > 0 ? matchingLoads : openLoads;
+
+  // Active trips & completed
   const myBookings = bookings.filter(b => b.driverId === myTruck.driverId || b.driverName === user?.name || b.truckId === myTruck.id);
   const activeTrips = myBookings.filter(b => b.status !== 'delivered' && b.status !== 'completed');
   const completedTrips = myBookings.filter(b => b.status === 'delivered' || b.status === 'completed');
-
-  // Calculate earnings
   const totalEarnings = myBookings.reduce((sum, b) => sum + b.finalPrice, 0);
 
-  // Modal for new truck registration
-  const [showAddTruckModal, setShowAddTruckModal] = useState(false);
-  const [newTruckName, setNewTruckName] = useState('Tata Signa 4825.TK');
-  const [newTruckModel, setNewTruckModel] = useState('Signa 4825 Heavy Tipper');
-  const [newTruckPlate, setNewTruckPlate] = useState('AS-23-CD-8812');
-  const [newTruckType, setNewTruckType] = useState<Truck['type']>('Heavy Semi-Trailer');
-  const [newTruckTons, setNewTruckTons] = useState<number>(22);
-  const [newTruckRate, setNewTruckRate] = useState<number>(2.50);
-
-  const handleRegisterTruck = (e: React.FormEvent) => {
+  const handleSearchMatchingLoads = (e: React.FormEvent) => {
     e.preventDefault();
-    addNewTruck({
-      name: newTruckName,
-      model: newTruckModel,
-      plateNumber: newTruckPlate,
-      type: newTruckType,
-      capacityKg: newTruckTons * 1000,
-      capacityTons: newTruckTons,
-      volumeM3: 90,
-      lengthFt: 53,
-      ratePerKm: newTruckRate,
-      fixedBasePrice: 450,
-      currentLocation: 'Tinsukia, Assam',
-      availableDate: new Date().toISOString().split('T')[0],
-      destinationsCovered: ['Guwahati, Assam', 'Dibrugarh, Assam', 'Jorhat, Assam'],
-      isAvailable: true,
-      features: ['Air Suspension', 'GPS Telematics', 'Heavy Duty Straps'],
-      image: 'https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?auto=format&fit=crop&w=1000&q=80',
-      driverId: user?.id || 'drv-01',
-      driverName: user?.name || 'Rahul Gogoi',
-      driverPhone: user?.phone || '+91 98540 12345',
-      driverAvatar: user?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80',
-      driverRating: 4.95,
-      driverTripsCount: 312,
-      driverVerified: true,
-      instantBooking: true,
+    setHasSearched(true);
+    setActiveTab('loads');
+    addToast({
+      type: 'info',
+      title: 'Searching Route Corridor',
+      message: `Scanning loads along ${currentLocation.split(',')[0]} ➔ ${destination.split(',')[0]}...`,
     });
-    setShowAddTruckModal(false);
+  };
+
+  const handleAcceptPrice = (load: LoadRequest) => {
+    addToast({
+      type: 'success',
+      title: 'Load Accepted!',
+      message: `You accepted ${load.originCity} ➔ ${load.destinationCity} at ₹${load.budgetMax.toLocaleString()}. Booking is being generated.`,
+    });
+  };
+
+  const handleClaimReturnLoad = (loadId: string, route: string, price: string) => {
+    setClaimedReturnId(loadId);
+    addToast({
+      type: 'success',
+      title: "Don't Return Empty Deal Claimed!",
+      message: `You claimed ${route} for ${price}. Pickup coordinates dispatched to your phone.`,
+    });
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-10">
       
-      {/* Top Banner / Driver Card */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 rounded-3xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-navy-800 shadow-sm">
-        
-        <div className="flex items-center gap-4">
+      {/* Driver Profile Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-3xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-navy-800 shadow-sm">
+        <div className="flex items-center gap-3.5">
           <img
             src={user?.avatar || myTruck.driverAvatar}
-            alt={user?.name}
-            className="w-16 h-16 rounded-2xl object-cover border-2 border-brand-500 shadow-md"
+            alt={user?.name || 'Driver'}
+            className="w-14 h-14 rounded-2xl object-cover border-2 border-brand-500 shadow-md"
           />
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-[10px] uppercase font-bold tracking-wider bg-brand-500/10 text-brand-600 dark:text-brand-400 px-2 py-0.5 rounded-full">
-                Carrier Partner
+              <span className="text-[10px] uppercase font-black tracking-wider bg-brand-500/10 text-brand-600 dark:text-brand-400 px-2 py-0.5 rounded-full">
+                Truck Partner
               </span>
-              <div className="flex items-center gap-1 text-xs text-emerald-600 font-bold">
+              <span className="flex items-center gap-1 text-xs text-emerald-600 font-bold">
                 <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Verified Commercial Permit (Demo)</span>
-              </div>
+                <span>Verified Commercial Permit</span>
+              </span>
             </div>
-            <h1 className="text-2xl font-black text-slate-900 dark:text-white mt-0.5">
+            <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white mt-0.5">
               {user?.name || myTruck.driverName}
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Assigned Vehicle: <strong className="text-slate-800 dark:text-slate-200">{myTruck.name}</strong> ({myTruck.plateNumber}) • {myTruck.capacityTons}T Payload
+              Vehicle: <strong className="text-slate-800 dark:text-slate-200">{myTruck.name}</strong> • Plate: {myTruck.plateNumber}
             </p>
           </div>
         </div>
 
         {/* Availability Toggle */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+        <div className="flex items-center gap-3">
           <button
             onClick={() => toggleTruckAvailability(myTruck.id)}
-            className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
+            className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
               myTruck.isAvailable
-                ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-500/25'
+                ? 'bg-emerald-500 text-white shadow-md shadow-emerald-500/20'
                 : 'bg-slate-200 dark:bg-navy-800 text-slate-600 dark:text-slate-400'
             }`}
           >
             <span className={`w-2 h-2 rounded-full ${myTruck.isAvailable ? 'bg-white animate-pulse' : 'bg-slate-400'}`} />
-            <span>{myTruck.isAvailable ? 'Status: Accepting Loads' : 'Status: Off Duty / Paused'}</span>
+            <span>{myTruck.isAvailable ? 'Status: Ready for Loads' : 'Status: Off Duty'}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* SECTION 5: "WHERE ARE YOU GOING?" */}
+      <section className="bg-gradient-to-br from-navy-900 via-navy-950 to-slate-950 text-white rounded-3xl p-6 sm:p-10 border border-navy-800 shadow-2xl space-y-6">
+        <div>
+          <span className="text-xs font-extrabold uppercase tracking-widest text-brand-400">
+            TRUCK ROUTE SETTER
+          </span>
+          <h2 className="text-2xl sm:text-4xl font-black text-white tracking-tight mt-1">
+            WHERE ARE YOU GOING?
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-300">
+            Tell us your route and we will automatically find verified commercial loads along your highway.
+          </p>
+        </div>
+
+        <form onSubmit={handleSearchMatchingLoads} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          
+          {/* Current Location */}
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+              <MapPin className="w-3.5 h-3.5 text-brand-400" />
+              Current Location
+            </label>
+            <select
+              value={currentLocation}
+              onChange={(e) => setCurrentLocation(e.target.value)}
+              className="w-full px-3.5 py-3 rounded-xl bg-navy-900 border border-navy-700 text-white text-sm font-bold focus:outline-none focus:ring-2 focus:ring-brand-500"
+            >
+              {POPULAR_CITIES.map(c => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </div>
+
+          {/* Destination */}
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+              <MapPin className="w-3.5 h-3.5 text-emerald-400" />
+              Destination
+            </label>
+            <select
+              value={destination}
+              onChange={(e) => setDestination(e.target.value)}
+              className="w-full px-3.5 py-3 rounded-xl bg-navy-900 border border-navy-700 text-white text-sm font-bold focus:outline-none focus:ring-2 focus:ring-brand-500"
+            >
+              {POPULAR_CITIES.map(c => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </div>
+
+          {/* My Truck */}
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+              <TruckIcon className="w-3.5 h-3.5 text-blue-400" />
+              My Truck
+            </label>
+            <select
+              value={selectedTruckName}
+              onChange={(e) => setSelectedTruckName(e.target.value)}
+              className="w-full px-3.5 py-3 rounded-xl bg-navy-900 border border-navy-700 text-white text-sm font-bold focus:outline-none focus:ring-2 focus:ring-brand-500"
+            >
+              {INDIAN_TRUCK_METADATA.map(t => (
+                <option key={t.id} value={t.name}>
+                  {t.name} ({t.capacityText})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Available From */}
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+              <Calendar className="w-3.5 h-3.5 text-amber-400" />
+              Available From
+            </label>
+            <input
+              type="date"
+              value={availableFromDate}
+              onChange={(e) => setAvailableFromDate(e.target.value)}
+              className="w-full px-3.5 py-3 rounded-xl bg-navy-900 border border-navy-700 text-white text-sm font-bold focus:outline-none focus:ring-2 focus:ring-brand-500"
+            />
+          </div>
+
+          {/* Big Action Button */}
+          <div className="sm:col-span-2 lg:col-span-4 pt-2">
+            <button
+              type="submit"
+              className="w-full py-4 rounded-2xl bg-brand-500 hover:bg-brand-600 text-white font-black text-sm uppercase tracking-wider shadow-xl shadow-brand-500/30 transition-all flex items-center justify-center gap-2 hover:scale-[1.01]"
+            >
+              <Search className="w-5 h-5" />
+              <span>FIND MATCHING LOADS</span>
+            </button>
+          </div>
+
+        </form>
+      </section>
+
+      {/* SECTION 7: SIGNATURE "DON'T RETURN EMPTY" PROMINENT FEATURE */}
+      <section className="p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-emerald-950 via-navy-900 to-navy-950 text-white border border-emerald-500/30 shadow-xl space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-400 text-xs font-black uppercase tracking-wider">
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Signature Return Freight</span>
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-black text-white">
+              DON'T RETURN EMPTY.
+            </h2>
+            <p className="text-xs sm:text-sm text-emerald-100">
+              Find your next load near your current location. Instant backhaul cargo ready for pickup:
+            </p>
+          </div>
+        </div>
+
+        {/* Live Return Load Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+          
+          <div className="p-5 rounded-2xl bg-navy-900/90 border border-emerald-500/40 space-y-4 shadow-md">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-bold text-emerald-400 uppercase bg-emerald-950/60 px-2 py-0.5 rounded">
+                Verified Backhaul
+              </span>
+              <span className="text-slate-400">Pickup: 6 km away</span>
+            </div>
+            <div>
+              <div className="text-xl font-black text-white flex items-center gap-2">
+                <span>Dibrugarh</span>
+                <span className="text-emerald-400">→</span>
+                <span>Guwahati</span>
+              </div>
+              <div className="text-xs text-slate-400 mt-1">10 Ton Truck Required • Tomorrow Morning</div>
+            </div>
+            <div className="flex items-center justify-between pt-2 border-t border-navy-800">
+              <div className="text-2xl font-black text-emerald-400">
+                ₹17,500
+              </div>
+              <button
+                onClick={() => handleClaimReturnLoad('ret-1', 'Dibrugarh → Guwahati', '₹17,500')}
+                disabled={claimedReturnId === 'ret-1'}
+                className={`px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${
+                  claimedReturnId === 'ret-1'
+                    ? 'bg-emerald-500 text-white'
+                    : 'bg-emerald-500 hover:bg-emerald-400 text-navy-950 shadow-md shadow-emerald-500/20'
+                }`}
+              >
+                {claimedReturnId === 'ret-1' ? 'CLAIMED ✓' : 'ACCEPT LOAD'}
+              </button>
+            </div>
+          </div>
+
+          <div className="p-5 rounded-2xl bg-navy-900/90 border border-emerald-500/40 space-y-4 shadow-md">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-bold text-emerald-400 uppercase bg-emerald-950/60 px-2 py-0.5 rounded">
+                Short Backhaul
+              </span>
+              <span className="text-slate-400">Pickup: 4 km away</span>
+            </div>
+            <div>
+              <div className="text-xl font-black text-white flex items-center gap-2">
+                <span>Dibrugarh</span>
+                <span className="text-emerald-400">→</span>
+                <span>Jorhat</span>
+              </div>
+              <div className="text-xs text-slate-400 mt-1">Eicher 17 Feet • FMCG Packed Goods</div>
+            </div>
+            <div className="flex items-center justify-between pt-2 border-t border-navy-800">
+              <div className="text-2xl font-black text-emerald-400">
+                ₹11,000
+              </div>
+              <button
+                onClick={() => handleClaimReturnLoad('ret-2', 'Dibrugarh → Jorhat', '₹11,000')}
+                disabled={claimedReturnId === 'ret-2'}
+                className={`px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${
+                  claimedReturnId === 'ret-2'
+                    ? 'bg-emerald-500 text-white'
+                    : 'bg-navy-800 hover:bg-navy-700 text-white border border-navy-700'
+                }`}
+              >
+                {claimedReturnId === 'ret-2' ? 'CLAIMED ✓' : 'VIEW LOAD'}
+              </button>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      {/* DASHBOARD TABS NAVIGATION */}
+      <div className="space-y-6">
+        <div className="flex border-b border-slate-200 dark:border-navy-800 gap-4 sm:gap-8">
+          <button
+            onClick={() => setActiveTab('loads')}
+            className={`pb-3 text-sm font-bold transition-all relative ${
+              activeTab === 'loads'
+                ? 'text-brand-600 dark:text-brand-400'
+                : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <span>Smart Matching Loads ({displayedMatchingLoads.length})</span>
+            {activeTab === 'loads' && (
+              <span className="absolute bottom-0 left-0 w-full h-0.5 bg-brand-500 rounded-full" />
+            )}
           </button>
 
           <button
-            onClick={() => setShowAddTruckModal(true)}
-            className="px-4 py-2.5 rounded-xl text-xs font-bold bg-navy-900 hover:bg-navy-800 text-white dark:bg-navy-800 dark:hover:bg-navy-700 flex items-center justify-center gap-1.5 transition-colors"
+            onClick={() => setActiveTab('trips')}
+            className={`pb-3 text-sm font-bold transition-all relative ${
+              activeTab === 'trips'
+                ? 'text-brand-600 dark:text-brand-400'
+                : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+            }`}
           >
-            <PlusCircle className="w-4 h-4 text-brand-400" />
-            <span>Add Vehicle</span>
+            <span>My Active Trips ({activeTrips.length})</span>
+            {activeTab === 'trips' && (
+              <span className="absolute bottom-0 left-0 w-full h-0.5 bg-brand-500 rounded-full" />
+            )}
+          </button>
+
+          <button
+            onClick={() => setActiveTab('earnings')}
+            className={`pb-3 text-sm font-bold transition-all relative ${
+              activeTab === 'earnings'
+                ? 'text-brand-600 dark:text-brand-400'
+                : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <span>Earnings & History (₹{totalEarnings.toLocaleString()})</span>
+            {activeTab === 'earnings' && (
+              <span className="absolute bottom-0 left-0 w-full h-0.5 bg-brand-500 rounded-full" />
+            )}
           </button>
         </div>
 
-      </div>
+        {/* SECTION 6: SMART LOAD MATCHING CARDS */}
+        {activeTab === 'loads' && (
+          <div className="space-y-4">
+            <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+              Showing verified loads matching your route from <strong>{currentLocation}</strong> to <strong>{destination}</strong>.
+            </div>
 
-      {/* QUICK RETURN ROUTE BROADCAST CARD */}
-      <div className="p-6 rounded-3xl bg-gradient-to-r from-navy-900 via-navy-800 to-navy-950 text-white border border-navy-700 shadow-xl space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
-              <RotateCcw className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="font-bold text-base text-white">
-                Deadhead Return Trip Optimizer
-              </h3>
-              <p className="text-xs text-slate-400">
-                Travelling back empty? Broadcast your backhaul route to automatically rank at the top of shipper searches.
-              </p>
-            </div>
-          </div>
-          
-          <label className="flex items-center gap-2 cursor-pointer self-start sm:self-auto bg-navy-950/80 px-3 py-1.5 rounded-xl border border-navy-700">
-            <input
-              type="checkbox"
-              checked={isReturningEmpty}
-              onChange={(e) => setIsReturningEmpty(e.target.checked)}
-              className="w-4 h-4 text-emerald-500 rounded border-navy-600 focus:ring-emerald-500"
-            />
-            <span className="text-xs font-bold text-emerald-400">
-              {isReturningEmpty ? 'Empty Return Active' : 'Enable Return Matching'}
-            </span>
-          </label>
-        </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              {displayedMatchingLoads.map((load) => (
+                <div
+                  key={load.id}
+                  className="p-6 rounded-3xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-navy-800 shadow-sm hover:border-brand-500/50 hover:shadow-xl transition-all space-y-4 flex flex-col justify-between"
+                >
+                  <div className="space-y-3">
+                    
+                    {/* Header Route & Price */}
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <div className="text-xl font-black text-slate-900 dark:text-white flex items-center gap-2">
+                          <span>{load.originCity.split(',')[0]}</span>
+                          <span className="text-brand-500">➔</span>
+                          <span>{load.destinationCity.split(',')[0]}</span>
+                        </div>
+                        <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                          {load.originCity} to {load.destinationCity}
+                        </div>
+                      </div>
 
-        {isReturningEmpty && (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-            <datalist id="assam-cities-list">
-              {POPULAR_CITIES.map(c => <option key={c} value={c} />)}
-            </datalist>
-            <div>
-              <span className="text-[10px] text-slate-400 uppercase font-bold block mb-1">Departure (Empty Staging)</span>
-              <input
-                type="text"
-                list="assam-cities-list"
-                value={emptyReturnOrigin}
-                onChange={(e) => setEmptyReturnOrigin(e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-xl bg-navy-950 border border-navy-700 text-white font-semibold"
-              />
-            </div>
-            <div>
-              <span className="text-[10px] text-slate-400 uppercase font-bold block mb-1">Destination Base</span>
-              <input
-                type="text"
-                list="assam-cities-list"
-                value={emptyReturnDest}
-                onChange={(e) => setEmptyReturnDest(e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-xl bg-navy-950 border border-navy-700 text-white font-semibold"
-              />
-            </div>
-            <div className="flex items-end">
-              <div className="w-full p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-center">
-                <span className="text-[11px] font-bold text-emerald-400 block">35% Discount Applied</span>
-                <span className="text-[10px] text-slate-400">Guarantees high shipper click-through</span>
-              </div>
+                      <div className="text-right">
+                        <div className="text-2xl font-black text-brand-600 dark:text-brand-400">
+                          ₹{load.budgetMax.toLocaleString()}
+                        </div>
+                        <span className="text-[10px] text-slate-400 font-bold uppercase">Customer Budget</span>
+                      </div>
+                    </div>
+
+                    {/* Truck & Distance details */}
+                    <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
+                      <span className="px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-navy-800 text-slate-700 dark:text-slate-200 font-bold">
+                        {load.requiredTruckType}
+                      </span>
+                      <span className="px-2.5 py-1 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 font-bold">
+                        Pickup: 8 km away
+                      </span>
+                      <span className="px-2.5 py-1 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 font-bold">
+                        Timing: {load.pickupDate}
+                      </span>
+                      <span className="px-2.5 py-1 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-bold">
+                        Weight: {(load.weightKg / 1000).toFixed(1)}T
+                      </span>
+                    </div>
+
+                    {/* Explanation why it matches in simple language */}
+                    <div className="p-3 rounded-2xl bg-slate-50 dark:bg-navy-950 text-xs text-slate-600 dark:text-slate-300 border border-slate-100 dark:border-navy-800/80">
+                      <strong>Why this matches:</strong> Matches your planned route along the Assam corridor and fits your payload capacity. Verified customer {load.customerName}.
+                    </div>
+
+                  </div>
+
+                  {/* 3 Buttons per requirement: [ ACCEPT PRICE ] [ SEND MY PRICE ] [ VIEW DETAILS ] */}
+                  <div className="pt-3 border-t border-slate-100 dark:border-navy-800 flex flex-wrap items-center gap-2">
+                    <button
+                      onClick={() => handleAcceptPrice(load)}
+                      className="flex-1 py-2.5 px-3 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-bold text-xs shadow-md shadow-brand-500/20 transition-all text-center"
+                    >
+                      ACCEPT PRICE
+                    </button>
+
+                    <button
+                      onClick={() => setSelectedLoadForOffer(load)}
+                      className="flex-1 py-2.5 px-3 rounded-xl bg-slate-100 dark:bg-navy-800 hover:bg-slate-200 dark:hover:bg-navy-700 text-slate-800 dark:text-slate-200 font-bold text-xs transition-all text-center"
+                    >
+                      SEND MY PRICE
+                    </button>
+
+                    <button
+                      onClick={() => setSelectedLoadForDetails(load)}
+                      className="py-2.5 px-3 rounded-xl border border-slate-200 dark:border-navy-700 hover:bg-slate-50 dark:hover:bg-navy-800 text-slate-600 dark:text-slate-300 font-bold text-xs transition-all"
+                    >
+                      VIEW DETAILS
+                    </button>
+                  </div>
+
+                </div>
+              ))}
             </div>
           </div>
         )}
-      </div>
 
-      {/* KPI METRICS ROW */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        
-        <div className="p-5 rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-navy-800 shadow-sm flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-brand-500/10 text-brand-500 flex items-center justify-center shrink-0">
-            <Zap className="w-6 h-6" />
-          </div>
-          <div>
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Matching Open Loads</span>
-            <div className="text-2xl font-black text-slate-900 dark:text-white mt-0.5">
-              {availableLoads.length}
-            </div>
-          </div>
-        </div>
-
-        <div className="p-5 rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-navy-800 shadow-sm flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-blue-500/10 text-blue-500 flex items-center justify-center shrink-0">
-            <TruckIcon className="w-6 h-6" />
-          </div>
-          <div>
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Assigned Active Trips</span>
-            <div className="text-2xl font-black text-slate-900 dark:text-white mt-0.5">
-              {activeTrips.length}
-            </div>
-          </div>
-        </div>
-
-        <div className="p-5 rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-navy-800 shadow-sm flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center shrink-0">
-            <DollarSign className="w-6 h-6" />
-          </div>
-          <div>
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Trip Revenue</span>
-            <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-0.5">
-              ${totalEarnings.toLocaleString()}
-            </div>
-          </div>
-        </div>
-
-        <div className="p-5 rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-navy-800 shadow-sm flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center shrink-0">
-            <RotateCcw className="w-6 h-6" />
-          </div>
-          <div>
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Deadhead Miles Saved</span>
-            <div className="text-2xl font-black text-slate-900 dark:text-white mt-0.5">
-              {(myTruck.driverTripsCount * 280).toLocaleString()} km
-            </div>
-          </div>
-        </div>
-
-      </div>
-
-      {/* DASHBOARD TABS */}
-      <div className="flex border-b border-slate-200 dark:border-navy-800 gap-4 sm:gap-8">
-        <button
-          onClick={() => setActiveTab('loads')}
-          className={`pb-3 text-sm font-bold border-b-2 transition-all flex items-center gap-2 ${
-            activeTab === 'loads'
-              ? 'border-brand-500 text-brand-600 dark:text-brand-400'
-              : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-          }`}
-        >
-          <span>Available Cargo Loads to Haul</span>
-          <span className="px-2 py-0.5 rounded-full text-[10px] bg-brand-500/10 text-brand-500 font-extrabold">
-            {availableLoads.length}
-          </span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('trips')}
-          className={`pb-3 text-sm font-bold border-b-2 transition-all flex items-center gap-2 ${
-            activeTab === 'trips'
-              ? 'border-brand-500 text-brand-600 dark:text-brand-400'
-              : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-          }`}
-        >
-          <span>Active Bookings & Milestone Updates</span>
-          <span className="px-2 py-0.5 rounded-full text-[10px] bg-slate-200 dark:bg-navy-700 text-slate-700 dark:text-slate-300 font-extrabold">
-            {activeTrips.length}
-          </span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('truck')}
-          className={`pb-3 text-sm font-bold border-b-2 transition-all flex items-center gap-2 ${
-            activeTab === 'truck'
-              ? 'border-brand-500 text-brand-600 dark:text-brand-400'
-              : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-          }`}
-        >
-          <span>My Truck & Fleet Specifications</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('earnings')}
-          className={`pb-3 text-sm font-bold border-b-2 transition-all flex items-center gap-2 ${
-            activeTab === 'earnings'
-              ? 'border-brand-500 text-brand-600 dark:text-brand-400'
-              : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-          }`}
-        >
-          <span>Earnings & Payouts</span>
-        </button>
-      </div>
-
-      {/* TAB CONTENT: AVAILABLE MATCHING LOADS */}
-      {activeTab === 'loads' && (
-        <div className="space-y-4">
-          {availableLoads.map((load) => (
-            <div
-              key={load.id}
-              className="bg-white dark:bg-navy-900 border border-slate-200 dark:border-navy-800 rounded-2xl p-5 shadow-sm space-y-4 hover:border-brand-500/50 transition-all"
-            >
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-navy-800">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-slate-900 dark:text-white">
-                    {load.cargoCategory}
-                  </span>
-                  <span className="text-[10px] font-extrabold bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded-full">
-                    Req: {load.requiredTruckType}
-                  </span>
-                  {load.isUrgent && (
-                    <span className="text-[10px] font-extrabold bg-rose-500 text-white px-2 py-0.5 rounded">
-                      Urgent Load
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <span className="text-xs text-slate-400">Shipper Ceiling Budget:</span>
-                  <span className="text-xl font-black text-brand-600 dark:text-brand-400">
-                    ${load.budgetMax.toLocaleString()}
-                  </span>
-                </div>
+        {/* ACTIVE TRIPS TAB */}
+        {activeTab === 'trips' && (
+          <div className="space-y-4">
+            {activeTrips.length === 0 ? (
+              <div className="p-12 text-center bg-white dark:bg-navy-900 rounded-3xl border border-slate-200 dark:border-navy-800 space-y-3">
+                <TruckIcon className="w-12 h-12 text-slate-400 mx-auto" />
+                <h3 className="font-bold text-lg text-slate-800 dark:text-white">No In-Transit Trips Right Now</h3>
+                <p className="text-xs text-slate-500">
+                  Accept a matching load above to dispatch your truck and track milestone progress.
+                </p>
               </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-100">
-                    <MapPin className="w-3.5 h-3.5 text-brand-500" />
-                    <span>{load.originCity} ➔ {load.destinationCity}</span>
-                  </div>
-                  <p className="text-[11px] text-slate-400">
-                    Pickup: {load.pickupDate} • Weight: {(load.weightKg / 1000).toFixed(1)}T
-                  </p>
-                </div>
-
-                <div className="text-xs text-slate-600 dark:text-slate-300">
-                  <p className="line-clamp-2">{load.goodsDescription}</p>
-                </div>
-
-                <div className="flex justify-start md:justify-end">
-                  <button
-                    onClick={() => setSelectedLoadForOffer(load)}
-                    className="px-5 py-2.5 rounded-xl text-xs font-bold bg-brand-500 hover:bg-brand-600 text-white shadow-md shadow-brand-500/20 flex items-center gap-2 transition-all"
+            ) : (
+              <div className="space-y-4">
+                {activeTrips.map((b) => (
+                  <div
+                    key={b.id}
+                    className="p-6 rounded-3xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-navy-800 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4"
                   >
-                    <DollarSign className="w-3.5 h-3.5" />
-                    <span>Submit Competitive Bid</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* TAB CONTENT: ACTIVE ASSIGNED TRIPS */}
-      {activeTab === 'trips' && (
-        <div className="space-y-4">
-          {activeTrips.length === 0 ? (
-            <div className="text-center py-12 bg-white dark:bg-navy-900 border border-slate-200 dark:border-navy-800 rounded-3xl p-6">
-              <TruckIcon className="w-12 h-12 text-slate-400 mx-auto mb-2" />
-              <h3 className="font-bold text-slate-800 dark:text-white">No current trips assigned</h3>
-              <p className="text-xs text-slate-500 mt-1">Submit bids on available shipper loads above to secure trips.</p>
-            </div>
-          ) : (
-            activeTrips.map((b) => (
-              <div
-                key={b.id}
-                className="bg-white dark:bg-navy-900 border border-slate-200 dark:border-navy-800 rounded-2xl p-5 shadow-sm space-y-4"
-              >
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-navy-800">
-                  <div className="flex items-center gap-2.5">
-                    <span className="px-2.5 py-1 rounded-lg text-xs font-black bg-brand-500 text-white">
-                      TRIP: {b.bookingRef}
-                    </span>
-                    <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
-                      Shipper: {b.customerName}
-                    </span>
-                  </div>
-                  <span className="text-xl font-black text-emerald-600 dark:text-emerald-400">
-                    Payout: ${b.finalPrice.toLocaleString()}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-white">
-                      <MapPin className="w-3.5 h-3.5 text-brand-500" />
-                      <span>{b.originCity} ➔ {b.destinationCity}</span>
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] uppercase font-black px-2 py-0.5 rounded bg-brand-500/10 text-brand-600 dark:text-brand-400">
+                          {b.bookingRef}
+                        </span>
+                        <span className="text-xs text-emerald-600 font-bold">Status: {b.status.toUpperCase()}</span>
+                      </div>
+                      <h4 className="text-lg font-black text-slate-900 dark:text-white">
+                        {b.originCity} ➔ {b.destinationCity}
+                      </h4>
+                      <p className="text-xs text-slate-500">
+                        Shipper: {b.customerName} • Cargo: {b.cargoCategory} ({b.weightKg} kg)
+                      </p>
                     </div>
-                    <p className="text-[11px] text-slate-400">Current Status: <strong className="uppercase text-blue-500">{b.status}</strong></p>
-                  </div>
 
-                  <div className="text-xs text-slate-500">
-                    <span>Shipper Phone: {b.customerPhone}</span>
+                    <div className="flex items-center gap-4">
+                      <div className="text-right">
+                        <div className="text-xl font-black text-brand-500">₹{b.finalPrice.toLocaleString()}</div>
+                        <span className="text-[10px] text-slate-400">Guaranteed Fare</span>
+                      </div>
+                      <button
+                        onClick={() => setSelectedBookingForTracking(b)}
+                        className="px-4 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-bold text-xs"
+                      >
+                        Update Milestones
+                      </button>
+                    </div>
                   </div>
-
-                  <div className="flex justify-start md:justify-end gap-2">
-                    <button
-                      onClick={() => setSelectedBookingForTracking(b)}
-                      className="px-4 py-2 rounded-xl text-xs font-bold bg-navy-900 hover:bg-navy-800 text-white dark:bg-brand-500 dark:hover:bg-brand-600 flex items-center gap-1.5 transition-all"
-                    >
-                      <span>Update Trip Milestones</span>
-                      <ChevronRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
+                ))}
               </div>
-            ))
-          )}
-        </div>
-      )}
-
-      {/* TAB CONTENT: VEHICLE & FLEET SPECS */}
-      {activeTab === 'truck' && (
-        <div className="bg-white dark:bg-navy-900 border border-slate-200 dark:border-navy-800 rounded-3xl p-6 space-y-6">
-          <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-navy-800">
-            <div>
-              <h3 className="text-lg font-bold text-slate-900 dark:text-white">Primary Registered Hauler</h3>
-              <p className="text-xs text-slate-500">Commercial equipment and telematics configuration</p>
-            </div>
-            <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-400">
-              Active Fleet Vehicle
-            </span>
+            )}
           </div>
+        )}
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="h-48 rounded-2xl overflow-hidden bg-slate-900">
-              <img src={myTruck.image} alt={myTruck.name} className="w-full h-full object-cover" />
-            </div>
-            <div className="md:col-span-2 space-y-3">
-              <h4 className="text-xl font-bold text-slate-900 dark:text-white">{myTruck.name}</h4>
-              <p className="text-xs text-slate-500">Chassis: {myTruck.model} • License Plate: {myTruck.plateNumber}</p>
-              
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-2">
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-navy-800">
-                  <span className="text-[10px] text-slate-400 block font-bold">MAX PAYLOAD</span>
-                  <span className="text-sm font-bold text-slate-800 dark:text-white">{myTruck.capacityTons} Tons</span>
+        {/* EARNINGS TAB */}
+        {activeTab === 'earnings' && (
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="p-6 rounded-3xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-navy-800 space-y-1">
+                <span className="text-xs text-slate-400 font-bold uppercase">Total Lifetime Revenue</span>
+                <div className="text-3xl font-black text-emerald-600 dark:text-emerald-400">
+                  ₹{totalEarnings.toLocaleString()}
                 </div>
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-navy-800">
-                  <span className="text-[10px] text-slate-400 block font-bold">VOLUME</span>
-                  <span className="text-sm font-bold text-slate-800 dark:text-white">{myTruck.volumeM3} m³</span>
+              </div>
+              <div className="p-6 rounded-3xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-navy-800 space-y-1">
+                <span className="text-xs text-slate-400 font-bold uppercase">Completed Deliveries</span>
+                <div className="text-3xl font-black text-slate-900 dark:text-white">
+                  {completedTrips.length} Trips
                 </div>
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-navy-800">
-                  <span className="text-[10px] text-slate-400 block font-bold">RATE</span>
-                  <span className="text-sm font-bold text-brand-500">${myTruck.ratePerKm}/km</span>
+              </div>
+              <div className="p-6 rounded-3xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-navy-800 space-y-1">
+                <span className="text-xs text-slate-400 font-bold uppercase">Empty Return Miles Saved</span>
+                <div className="text-3xl font-black text-cyan-600 dark:text-cyan-400">
+                  1,840 km
                 </div>
               </div>
             </div>
-          </div>
-        </div>
-      )}
 
-      {/* TAB CONTENT: EARNINGS & PAYOUTS */}
-      {activeTab === 'earnings' && (
-        <div className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="p-6 rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-navy-800">
-              <span className="text-xs font-bold text-slate-400 uppercase">Gross Platform Revenue</span>
-              <div className="text-3xl font-black text-slate-900 dark:text-white mt-1">
-                ${totalEarnings.toLocaleString()}
-              </div>
-              <p className="text-[11px] text-emerald-500 font-semibold mt-1">100% Guaranteed payout via Escrow</p>
-            </div>
-            <div className="p-6 rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-navy-800">
-              <span className="text-xs font-bold text-slate-400 uppercase">Completed Deliveries</span>
-              <div className="text-3xl font-black text-blue-500 mt-1">
-                {completedTrips.length + 14} Trips
-              </div>
-              <p className="text-[11px] text-slate-400 mt-1">Average rating: 4.95 ★</p>
-            </div>
-            <div className="p-6 rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-navy-800">
-              <span className="text-xs font-bold text-slate-400 uppercase">Next Scheduled Payout</span>
-              <div className="text-3xl font-black text-emerald-500 mt-1">
-                $1,850.00
-              </div>
-              <p className="text-[11px] text-slate-400 mt-1">Direct deposit on Monday</p>
+            <div className="p-6 rounded-3xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-navy-800 space-y-4">
+              <h4 className="font-bold text-sm text-slate-900 dark:text-white">Trip History & POD Receipts</h4>
+              {myBookings.map((b) => (
+                <div
+                  key={b.id}
+                  className="p-4 rounded-2xl bg-slate-50 dark:bg-navy-950 flex items-center justify-between text-xs"
+                >
+                  <div>
+                    <strong className="text-slate-800 dark:text-slate-200">{b.originCity} ➔ {b.destinationCity}</strong>
+                    <div className="text-slate-400">{b.pickupDate} • Ref: {b.bookingRef}</div>
+                  </div>
+                  <div className="text-right">
+                    <strong className="text-emerald-600 dark:text-emerald-400 font-bold text-sm">
+                      ₹{b.finalPrice.toLocaleString()}
+                    </strong>
+                    <div className="text-[10px] text-slate-400">Paid to Account</div>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* MODAL FOR NEW TRUCK REGISTRATION */}
-      {showAddTruckModal && (
+      </div>
+
+      {/* VIEW LOAD DETAILS MODAL */}
+      {selectedLoadForDetails && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy-950/70 backdrop-blur-sm animate-fade-in">
-          <div className="bg-white dark:bg-navy-900 border border-slate-200 dark:border-navy-700 rounded-3xl w-full max-w-md overflow-hidden shadow-2xl p-6 space-y-4">
-            <h3 className="font-bold text-lg text-slate-900 dark:text-white">Register Fleet Vehicle</h3>
-            <form onSubmit={handleRegisterTruck} className="space-y-3">
+          <div className="bg-white dark:bg-navy-900 border border-slate-200 dark:border-navy-700 rounded-3xl w-full max-w-lg p-6 space-y-5 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-navy-800 pb-3">
               <div>
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">Truck Model Name</label>
-                <input
-                  type="text"
-                  value={newTruckName}
-                  onChange={(e) => setNewTruckName(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-navy-700 bg-slate-50 dark:bg-navy-800 text-slate-800 dark:text-slate-100"
-                  required
-                />
+                <span className="text-[10px] uppercase font-black text-brand-500">Load Details</span>
+                <h3 className="text-lg font-black text-slate-900 dark:text-white">
+                  {selectedLoadForDetails.originCity} ➔ {selectedLoadForDetails.destinationCity}
+                </h3>
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">Plate Number</label>
-                  <input
-                    type="text"
-                    value={newTruckPlate}
-                    onChange={(e) => setNewTruckPlate(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-navy-700 bg-slate-50 dark:bg-navy-800 text-slate-800 dark:text-slate-100"
-                    required
-                  />
+              <button
+                onClick={() => setSelectedLoadForDetails(null)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-navy-950 space-y-1">
+                <span className="text-slate-400">Shipper / Business:</span>
+                <div className="font-bold text-slate-800 dark:text-slate-200">
+                  {selectedLoadForDetails.customerName} ({selectedLoadForDetails.customerPhone})
                 </div>
-                <div>
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">Capacity (Tons)</label>
-                  <input
-                    type="number"
-                    value={newTruckTons}
-                    onChange={(e) => setNewTruckTons(Number(e.target.value))}
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-navy-700 bg-slate-50 dark:bg-navy-800 text-slate-800 dark:text-slate-100"
-                    required
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">Rate per KM ($)</label>
-                <input
-                  type="number"
-                  step="0.05"
-                  value={newTruckRate}
-                  onChange={(e) => setNewTruckRate(Number(e.target.value))}
-                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-navy-700 bg-slate-50 dark:bg-navy-800 text-slate-800 dark:text-slate-100"
-                  required
-                />
               </div>
 
-              <div className="pt-2 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowAddTruckModal(false)}
-                  className="px-4 py-2 text-xs font-semibold text-slate-500"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 text-xs font-bold bg-brand-500 hover:bg-brand-600 text-white rounded-xl shadow"
-                >
-                  Save Vehicle
-                </button>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-navy-950">
+                  <span className="text-slate-400">Cargo Type:</span>
+                  <div className="font-bold text-slate-800 dark:text-slate-200">{selectedLoadForDetails.cargoCategory}</div>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-navy-950">
+                  <span className="text-slate-400">Total Weight:</span>
+                  <div className="font-bold text-slate-800 dark:text-slate-200">{selectedLoadForDetails.weightKg} kg</div>
+                </div>
               </div>
-            </form>
+
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-navy-950 space-y-1">
+                <span className="text-slate-400">Goods Description:</span>
+                <p className="text-slate-700 dark:text-slate-300 font-medium">
+                  {selectedLoadForDetails.goodsDescription}
+                </p>
+              </div>
+
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-navy-950 space-y-1">
+                <span className="text-slate-400">Exact Pickup Address:</span>
+                <div className="font-bold text-slate-800 dark:text-slate-200">{selectedLoadForDetails.originAddress}</div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-navy-950 space-y-1">
+                <span className="text-slate-400">Delivery Address:</span>
+                <div className="font-bold text-slate-800 dark:text-slate-200">{selectedLoadForDetails.destinationAddress}</div>
+              </div>
+            </div>
+
+            <div className="pt-2 flex gap-3">
+              <button
+                onClick={() => {
+                  const l = selectedLoadForDetails;
+                  setSelectedLoadForDetails(null);
+                  setSelectedLoadForOffer(l);
+                }}
+                className="flex-1 py-3 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-bold text-xs"
+              >
+                Send My Custom Price
+              </button>
+              <button
+                onClick={() => {
+                  handleAcceptPrice(selectedLoadForDetails);
+                  setSelectedLoadForDetails(null);
+                }}
+                className="flex-1 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs"
+              >
+                Accept ₹{selectedLoadForDetails.budgetMax.toLocaleString()}
+              </button>
+            </div>
           </div>
         </div>
       )}
 
-      {/* DRIVER OFFER MODAL */}
+      {/* Driver Offer Modal */}
       {selectedLoadForOffer && (
         <DriverOfferModal
           load={selectedLoadForOffer}
@@ -585,7 +652,7 @@ export const DriverDashboard: React.FC = () => {
         />
       )}
 
-      {/* TRACKING MILESTONES MODAL */}
+      {/* Tracking Milestone Modal */}
       {selectedBookingForTracking && (
         <TrackingMilestoneModal
           booking={selectedBookingForTracking}

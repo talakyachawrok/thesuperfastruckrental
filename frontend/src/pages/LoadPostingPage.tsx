@@ -450,15 +450,14 @@ export const LoadPostingPage: React.FC = () => {
                 {/* Maximum Budget */}
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                    <DollarSign className="w-3.5 h-3.5 text-brand-500" />
-                    Maximum Willing Budget ($ USD)
+                    <span>Maximum Willing Budget (₹ INR)</span>
                   </label>
                   <div className="relative">
-                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">$</span>
+                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">₹</span>
                     <input
                       type="number"
-                      min={100}
-                      max={50000}
+                      min={1000}
+                      max={500000}
                       value={budgetMax}
                       onChange={(e) => setBudgetMax(Number(e.target.value))}
                       className="w-full pl-8 pr-4 py-2.5 text-base font-bold rounded-xl border border-slate-200 dark:border-navy-700 bg-slate-50 dark:bg-navy-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
@@ -563,16 +562,16 @@ export const LoadPostingPage: React.FC = () => {
             <div className="pt-2 border-t border-navy-800 space-y-1">
               <span className="text-xs text-slate-400">Expected Competitive Bid Range:</span>
               <div className="text-2xl font-black text-emerald-400">
-                ${Math.round(budgetMax * 0.75).toLocaleString()} - ${Math.round(budgetMax * 0.9).toLocaleString()}
+                ₹{Math.round(budgetMax * 0.75).toLocaleString()} - ₹{Math.round(budgetMax * 0.9).toLocaleString()}
               </div>
               <p className="text-[10px] text-emerald-300">
-                Matching return drivers can save you up to ${(budgetMax * 0.25).toFixed(0)}!
+                Matching return drivers can save you up to ₹{(budgetMax * 0.25).toFixed(0)}!
               </p>
             </div>
 
             <div className="flex items-center gap-2 text-[11px] text-slate-400 pt-2 border-t border-navy-800">
               <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />
-              <span>SuperFast Guaranteed: Drivers are FMCSA verified and carry \$100k+ cargo insurance.</span>
+              <span>SuperFast Guaranteed: Drivers have verified commercial permits and Assam road fitness.</span>
             </div>
           </div>
 

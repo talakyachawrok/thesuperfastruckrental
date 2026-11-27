@@ -127,7 +127,7 @@ export const CustomerDashboard: React.FC = () => {
           <div>
             <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Backhaul Savings</span>
             <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-0.5">
-              ${totalSaved.toLocaleString()}
+              ₹{totalSaved.toLocaleString()}
             </div>
           </div>
         </div>
@@ -139,7 +139,7 @@ export const CustomerDashboard: React.FC = () => {
           <div>
             <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Freight Volume</span>
             <div className="text-2xl font-black text-slate-900 dark:text-white mt-0.5">
-              ${totalSpent.toLocaleString()}
+              ₹{totalSpent.toLocaleString()}
             </div>
           </div>
         </div>
@@ -227,7 +227,7 @@ export const CustomerDashboard: React.FC = () => {
                   <div className="flex items-center gap-3">
                     <span className="text-xs text-slate-400">Guaranteed Rate:</span>
                     <span className="text-xl font-black text-brand-600 dark:text-brand-400">
-                      ${b.finalPrice.toLocaleString()}
+                      ₹{b.finalPrice.toLocaleString()}
                     </span>
                   </div>
                 </div>
@@ -321,7 +321,7 @@ export const CustomerDashboard: React.FC = () => {
                   <div className="flex items-center gap-3">
                     <span className="text-xs text-slate-400">Ceiling Budget:</span>
                     <span className="text-lg font-black text-brand-600 dark:text-brand-400">
-                      ${load.budgetMax.toLocaleString()}
+                      ₹{load.budgetMax.toLocaleString()}
                     </span>
                   </div>
                 </div>

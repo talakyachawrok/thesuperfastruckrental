@@ -12,13 +12,44 @@ export interface User {
   city?: string;
 }
 
+export type IndianTruckCategory = 
+  | 'Tata Ace / Chhota Hathi'
+  | 'Mahindra Bolero Pickup'
+  | 'Tata Yodha'
+  | 'Tata 407'
+  | 'Eicher 14 Feet'
+  | 'Eicher 17 Feet'
+  | 'Eicher 19 Feet'
+  | '6 Wheeler Truck'
+  | '10 Wheeler Truck'
+  | '12 Wheeler Truck'
+  | '14 Wheeler Truck'
+  | 'Container Truck'
+  | 'Trailer';
+
 export type TruckType = 
+  | IndianTruckCategory
   | 'Mini Truck / Pickup'
   | 'Medium Box Truck'
   | 'Heavy Semi-Trailer'
   | 'Flatbed Truck'
   | 'Refrigerated (Reefer)'
   | 'Container Carrier';
+
+export interface IndianTruckMeta {
+  id: string;
+  name: IndianTruckCategory;
+  category: string;
+  capacityText: string;
+  capacityKg: number;
+  capacityTons: number;
+  lengthFt: number;
+  suitableGoods: string;
+  baseRatePerKm: number;
+  basePrice: number;
+  image: string;
+  popularFor: string;
+}
 
 export interface Truck {
   id: string;

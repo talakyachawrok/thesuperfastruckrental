@@ -42,6 +42,15 @@ export const AuthPage: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [agreeTerms, setAgreeTerms] = useState(true);
 
+  const redirectUrl = searchParams.get('redirect');
+
+  const getTarget = (userRole: UserRole) => {
+    if (redirectUrl) return redirectUrl;
+    if (userRole === 'driver') return '/driver-dashboard';
+    if (userRole === 'admin') return '/admin-dashboard';
+    return '/customer-dashboard';
+  };
+
   const handleLoginSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || !password) return;
@@ -53,9 +62,7 @@ export const AuthPage: React.FC = () => {
       message: `Signed in successfully as ${role.toUpperCase()}.`,
     });
 
-    if (role === 'driver') navigate('/driver-dashboard');
-    else if (role === 'admin') navigate('/admin-dashboard');
-    else navigate('/customer-dashboard');
+    navigate(getTarget(role));
   };
 
   const handleRegisterSubmit = (e: React.FormEvent) => {
@@ -76,8 +83,7 @@ export const AuthPage: React.FC = () => {
       message: `Welcome to SuperFast! Your ${role} profile is ready.`,
     });
 
-    if (role === 'driver') navigate('/driver-dashboard');
-    else navigate('/customer-dashboard');
+    navigate(getTarget(role));
   };
 
   const handleDemoLogin = (demoRole: UserRole) => {
@@ -88,9 +94,7 @@ export const AuthPage: React.FC = () => {
       message: `Switched session to ${demoRole.toUpperCase()} demo account.`,
     });
 
-    if (demoRole === 'driver') navigate('/driver-dashboard');
-    else if (demoRole === 'admin') navigate('/admin-dashboard');
-    else navigate('/customer-dashboard');
+    navigate(getTarget(demoRole));
   };
 
   return (

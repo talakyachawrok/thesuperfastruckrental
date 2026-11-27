@@ -108,9 +108,9 @@ export const TruckCard: React.FC<TruckCardProps> = ({ truck, viewMode = 'grid' }
             <div>
               <span className="text-[10px] uppercase font-bold text-slate-400">Rate</span>
               <div className="text-xl font-black text-brand-600 dark:text-brand-400">
-                ${truck.ratePerKm.toFixed(2)}<span className="text-xs font-normal text-slate-500">/km</span>
+                ₹{truck.ratePerKm}<span className="text-xs font-normal text-slate-500">/km</span>
               </div>
-              <span className="text-[10px] text-slate-400">Base: ${truck.fixedBasePrice}</span>
+              <span className="text-[10px] text-slate-400">Base: ₹{truck.fixedBasePrice}</span>
             </div>
 
             <div className="flex items-center gap-2">
@@ -124,8 +124,7 @@ export const TruckCard: React.FC<TruckCardProps> = ({ truck, viewMode = 'grid' }
                 onClick={() => setShowBookingModal(true)}
                 className="px-4 py-2 rounded-xl text-xs font-bold bg-brand-500 hover:bg-brand-600 text-white shadow-md shadow-brand-500/20 transition-all flex items-center gap-1"
               >
-                <Zap className="w-3.5 h-3.5" />
-                <span>Book</span>
+                <span>Select Truck</span>
               </button>
             </div>
           </div>
@@ -234,9 +233,9 @@ export const TruckCard: React.FC<TruckCardProps> = ({ truck, viewMode = 'grid' }
 
             <div className="text-right">
               <div className="text-base font-extrabold text-brand-600 dark:text-brand-400">
-                ${truck.ratePerKm.toFixed(2)}<span className="text-[10px] font-normal text-slate-400">/km</span>
+                ₹{truck.ratePerKm}<span className="text-[10px] font-normal text-slate-400">/km</span>
               </div>
-              <span className="text-[10px] text-slate-400">Base: ${truck.fixedBasePrice}</span>
+              <span className="text-[10px] text-slate-400">Base: ₹{truck.fixedBasePrice}</span>
             </div>
           </div>
 
@@ -252,8 +251,7 @@ export const TruckCard: React.FC<TruckCardProps> = ({ truck, viewMode = 'grid' }
               onClick={() => setShowBookingModal(true)}
               className="flex-1 py-2 rounded-xl text-xs font-bold bg-brand-500 hover:bg-brand-600 text-white shadow-md shadow-brand-500/20 transition-all flex items-center justify-center gap-1.5"
             >
-              <Zap className="w-3.5 h-3.5" />
-              <span>Book Now</span>
+              <span>Select Truck</span>
             </button>
           </div>
 

@@ -65,8 +65,8 @@ app.get('/api/health', (req: Request, res: Response) => {
       message: connected
         ? 'Connected to MongoDB Atlas cluster (Database: superfast)'
         : uriConfigured
-        ? 'Attempting to establish connection with MongoDB Atlas cluster...'
-        : 'MongoDB connection string is pending in root .env. Please paste your MongoDB Atlas URI.',
+          ? 'Attempting to establish connection with MongoDB Atlas cluster...'
+          : 'MongoDB connection string is pending in root .env. Please paste your MongoDB Atlas URI.',
     },
   });
 });

@@ -85,22 +85,21 @@ export const DriverOfferModal: React.FC<DriverOfferModalProps> = ({ load, onClos
             </div>
             <div className="flex justify-between">
               <span className="text-slate-500">Shipper Ceiling Budget:</span>
-              <strong className="text-emerald-600 dark:text-emerald-400 font-bold">${load.budgetMax.toLocaleString()}</strong>
+              <strong className="text-emerald-600 dark:text-emerald-400 font-bold">₹{load.budgetMax.toLocaleString()}</strong>
             </div>
           </div>
 
           {/* Price Offer Input */}
           <div>
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1 flex items-center gap-1.5">
-              <DollarSign className="w-3.5 h-3.5 text-brand-500" />
-              Your Competitive Price Offer ($)
+              <span>Your Competitive Price Offer (₹ INR)</span>
             </label>
             <div className="relative">
-              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">$</span>
+              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">₹</span>
               <input
                 type="number"
-                min={100}
-                max={50000}
+                min={500}
+                max={500000}
                 value={offeredPrice}
                 onChange={(e) => setOfferedPrice(Number(e.target.value))}
                 className="w-full pl-8 pr-4 py-2.5 text-base font-bold rounded-xl border border-slate-300 dark:border-navy-700 bg-white dark:bg-navy-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"

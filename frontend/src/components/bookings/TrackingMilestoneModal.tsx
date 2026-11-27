@@ -168,7 +168,7 @@ export const TrackingMilestoneModal: React.FC<TrackingMilestoneModalProps> = ({ 
               <div>
                 <span className="text-slate-400 block text-[10px]">Agreed Rate</span>
                 <span className="text-base font-black text-brand-600 dark:text-brand-400">
-                  ${booking.finalPrice.toLocaleString()}
+                  ₹{booking.finalPrice.toLocaleString()}
                 </span>
               </div>
               <a

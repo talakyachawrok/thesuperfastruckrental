@@ -108,7 +108,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({ truck, onClose }) =>
                 </span>
               </div>
               <span className="text-xs font-extrabold text-emerald-700 dark:text-emerald-300">
-                Save ${savings}
+                Save ₹{savings.toLocaleString()}
               </span>
             </div>
           )}
@@ -224,16 +224,16 @@ export const BookingModal: React.FC<BookingModalProps> = ({ truck, onClose }) =>
           <div className="p-4 rounded-xl bg-slate-50 dark:bg-navy-950 border border-slate-200 dark:border-navy-800 space-y-2">
             <div className="flex justify-between text-xs text-slate-600 dark:text-slate-400">
               <span>Base reservation & handling:</span>
-              <span className="font-semibold text-slate-900 dark:text-slate-200">${truck.fixedBasePrice}</span>
+              <span className="font-semibold text-slate-900 dark:text-slate-200">₹{truck.fixedBasePrice.toLocaleString()}</span>
             </div>
             <div className="flex justify-between text-xs text-slate-600 dark:text-slate-400">
               <span>Standard line-haul rate (~{distanceKm} km):</span>
-              <span className="font-semibold text-slate-900 dark:text-slate-200">${Math.round(distanceKm * truck.ratePerKm)}</span>
+              <span className="font-semibold text-slate-900 dark:text-slate-200">₹{Math.round(distanceKm * truck.ratePerKm).toLocaleString()}</span>
             </div>
             {truck.returnTripMatch?.isReturningEmpty && (
               <div className="flex justify-between text-xs text-emerald-600 dark:text-emerald-400 font-medium">
                 <span>Empty backhaul optimization savings:</span>
-                <span>-${savings}</span>
+                <span>-₹{savings.toLocaleString()}</span>
               </div>
             )}
             <div className="border-t border-slate-200 dark:border-navy-800 pt-2 flex justify-between items-baseline">
@@ -242,7 +242,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({ truck, onClose }) =>
                 <p className="text-[10px] text-slate-400">Includes fuel surcharge, insurance & driver toll fees</p>
               </div>
               <span className="text-2xl font-black text-brand-500">
-                ${finalPrice.toLocaleString()}
+                ₹{finalPrice.toLocaleString()}
               </span>
             </div>
           </div>

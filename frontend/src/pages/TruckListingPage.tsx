@@ -29,7 +29,7 @@ export const TruckListingPage: React.FC = () => {
   const [selectedType, setSelectedType] = useState('All');
   const [onlyReturnDeals, setOnlyReturnDeals] = useState(initialFilter === 'return_only');
   const [onlyInstantBooking, setOnlyInstantBooking] = useState(false);
-  const [maxRatePerKm, setMaxRatePerKm] = useState<number>(3.5);
+  const [maxRatePerKm, setMaxRatePerKm] = useState<number>(150);
   const [minTonnage, setMinTonnage] = useState<number>(0);
   const [sortBy, setSortBy] = useState<'rate_asc' | 'rating_desc' | 'capacity_desc'>('rate_asc');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
@@ -237,13 +237,13 @@ export const TruckListingPage: React.FC = () => {
           <div className="space-y-2">
             <div className="flex justify-between text-xs font-bold text-slate-700 dark:text-slate-300">
               <span>Max Rate / km:</span>
-              <span className="text-brand-500 font-bold">${maxRatePerKm.toFixed(2)}</span>
+              <span className="text-brand-500 font-bold">₹{maxRatePerKm}</span>
             </div>
             <input
               type="range"
-              min={1.2}
-              max={3.5}
-              step={0.1}
+              min={15}
+              max={160}
+              step={5}
               value={maxRatePerKm}
               onChange={(e) => setMaxRatePerKm(Number(e.target.value))}
               className="w-full h-1.5 bg-slate-200 dark:bg-navy-800 rounded-lg appearance-none cursor-pointer accent-brand-500"

@@ -31,7 +31,7 @@ export const OffersComparisonModal: React.FC<OffersComparisonModalProps> = ({ lo
               <h3 className="font-bold text-lg">Compare Driver Offers</h3>
             </div>
             <p className="text-xs text-slate-400 mt-0.5">
-              Route: {load.originCity} ➔ {load.destinationCity} (Max Budget: ${load.budgetMax.toLocaleString()})
+              Route: {load.originCity} ➔ {load.destinationCity} (Max Budget: ₹{load.budgetMax.toLocaleString()})
             </p>
           </div>
           <button
@@ -98,11 +98,11 @@ export const OffersComparisonModal: React.FC<OffersComparisonModalProps> = ({ lo
                     {/* Price Bid */}
                     <div className="text-left sm:text-right">
                       <div className="text-2xl font-black text-brand-600 dark:text-brand-400">
-                        ${offer.offeredPrice.toLocaleString()}
+                        ₹{offer.offeredPrice.toLocaleString()}
                       </div>
                       {isSavings ? (
                         <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full">
-                          Saves you ${savings.toLocaleString()}!
+                          Saves you ₹{savings.toLocaleString()}!
                         </span>
                       ) : (
                         <span className="text-[11px] text-slate-400">Within budget</span>

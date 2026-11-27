@@ -1,47 +1,43 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Truck, ShieldCheck, Zap, Globe, Phone, Mail, MapPin, RotateCcw, Heart } from 'lucide-react';
-import { useData } from '../../context/DataContext';
+import { Truck, ShieldCheck, Phone, Mail, MapPin, ArrowRight } from 'lucide-react';
 
 export const Footer: React.FC = () => {
-  const { resetAllData } = useData();
-
   return (
-    <footer className="bg-navy-900 text-slate-300 pt-16 pb-12 border-t border-navy-800">
+    <footer className="bg-navy-950 text-slate-300 pt-16 pb-12 border-t border-navy-900 transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
-        {/* Top Highlight Banner */}
-        <div className="mb-14 p-8 rounded-2xl bg-gradient-to-r from-navy-800 to-navy-950 border border-navy-700 flex flex-col md:flex-row items-center justify-between gap-6">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-brand-500/20 text-brand-400 flex items-center justify-center shrink-0">
-              <Zap className="w-6 h-6" />
+        {/* Call to action strip */}
+        <div className="mb-14 p-8 rounded-3xl bg-gradient-to-r from-navy-900 via-navy-800 to-navy-900 border border-navy-700/80 shadow-2xl flex flex-col md:flex-row items-center justify-between gap-6">
+          <div className="space-y-1 text-center md:text-left">
+            <div className="inline-block px-3 py-1 rounded-full bg-brand-500/20 text-brand-400 text-xs font-bold uppercase tracking-wider mb-1">
+              SuperFast Freight Network
             </div>
-            <div>
-              <h3 className="text-xl font-bold text-white">
-                Eliminate Empty Return Miles Today
-              </h3>
-              <p className="text-sm text-slate-400 mt-0.5">
-                Save up to 40% on freight or fill your truck's backhaul in minutes with SuperFast AI route matching.
-              </p>
-            </div>
+            <h3 className="text-2xl sm:text-3xl font-black text-white">
+              GO LOADED. COME LOADED.
+            </h3>
+            <p className="text-sm text-slate-400">
+              Move your cargo anywhere in Assam without delay or find profitable return loads for your truck.
+            </p>
           </div>
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex flex-wrap items-center justify-center gap-3 shrink-0">
             <Link
-              to="/post-load"
-              className="px-5 py-3 rounded-xl font-bold bg-brand-500 hover:bg-brand-600 text-white shadow-lg shadow-brand-500/20 transition-all text-sm"
+              to="/book"
+              className="px-6 py-3.5 rounded-xl font-bold bg-brand-500 hover:bg-brand-600 text-white shadow-lg shadow-brand-500/25 transition-all text-sm flex items-center gap-2 hover:scale-105"
             >
-              Post a Load Free
+              <span>Book a Truck</span>
+              <ArrowRight className="w-4 h-4" />
             </Link>
             <Link
-              to="/trucks"
-              className="px-5 py-3 rounded-xl font-semibold bg-navy-700 hover:bg-navy-600 text-white border border-navy-600 transition-all text-sm"
+              to="/driver-dashboard"
+              className="px-6 py-3.5 rounded-xl font-bold bg-navy-800 hover:bg-navy-700 text-white border border-navy-700 transition-all text-sm"
             >
-              Browse Fleet
+              Find Loads
             </Link>
           </div>
         </div>
 
-        {/* 4 Column Navigation */}
+        {/* Links Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-10 mb-12">
           
           {/* Brand info */}
@@ -55,120 +51,120 @@ export const Footer: React.FC = () => {
               </span>
             </div>
             <p className="text-sm text-slate-400 leading-relaxed max-w-sm">
-              The next-generation freight marketplace connecting shippers directly with verified truck operators. Specializing in discounted empty-return matches and instant dispatch logistics.
+              India's transparent commercial truck rental and load matching platform for Assam. Connecting business shippers, tea gardens, wholesalers, and fleet owners directly.
             </p>
-            <div className="flex items-center gap-4 text-xs text-slate-400 pt-2">
-              <div className="flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                <span>100% Verified Fleets</span>
+            <div className="flex flex-col gap-2 text-xs text-slate-400 pt-1">
+              <div className="flex items-center gap-2">
+                <MapPin className="w-4 h-4 text-brand-400 shrink-0" />
+                <span>GS Road, Christian Basti, Guwahati, Assam 781005</span>
               </div>
-              <div className="flex items-center gap-1.5">
-                <Globe className="w-4 h-4 text-brand-400" />
-                <span>Assam & NE Corridors</span>
+              <div className="flex items-center gap-2">
+                <Phone className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>+91 361 299 0199 / +91 98540 12345</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Mail className="w-4 h-4 text-cyan-400 shrink-0" />
+                <span>support@thesuperfast.in</span>
               </div>
             </div>
           </div>
 
-          {/* Column 1: For Shippers */}
+          {/* Quick Links */}
           <div>
             <h4 className="text-sm font-bold text-white uppercase tracking-wider mb-4">
-              For Shippers
+              Company
             </h4>
-            <ul className="space-y-2.5 text-sm">
+            <ul className="space-y-2.5 text-sm text-slate-400">
               <li>
-                <Link to="/post-load" className="hover:text-brand-400 transition-colors">
-                  Post Freight Load
+                <Link to="/" className="hover:text-white transition-colors">
+                  Home
                 </Link>
               </li>
               <li>
-                <Link to="/trucks" className="hover:text-brand-400 transition-colors">
-                  Instant Truck Booking
+                <Link to="/how-it-works" className="hover:text-white transition-colors">
+                  How It Works
                 </Link>
               </li>
               <li>
-                <Link to="/trucks?filter=return_only" className="hover:text-brand-400 transition-colors flex items-center gap-1.5">
-                  <span>Empty Return Deals</span>
-                  <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-1 rounded">35% OFF</span>
+                <Link to="/about" className="hover:text-white transition-colors">
+                  About Us
                 </Link>
               </li>
               <li>
-                <Link to="/customer-dashboard" className="hover:text-brand-400 transition-colors">
-                  Shipper Dashboard
+                <Link to="/contact" className="hover:text-white transition-colors">
+                  Contact
                 </Link>
               </li>
             </ul>
           </div>
 
-          {/* Column 2: For Truckers */}
+          {/* For Shippers */}
+          <div>
+            <h4 className="text-sm font-bold text-white uppercase tracking-wider mb-4">
+              For Customers
+            </h4>
+            <ul className="space-y-2.5 text-sm text-slate-400">
+              <li>
+                <Link to="/book" className="hover:text-white transition-colors">
+                  Book a Truck
+                </Link>
+              </li>
+              <li>
+                <Link to="/trucks" className="hover:text-white transition-colors">
+                  View Truck Types
+                </Link>
+              </li>
+              <li>
+                <Link to="/customer-dashboard" className="hover:text-white transition-colors">
+                  Customer Dashboard
+                </Link>
+              </li>
+              <li>
+                <Link to="/auth?tab=register&role=customer" className="hover:text-white transition-colors">
+                  Customer Sign Up
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          {/* For Truck Owners */}
           <div>
             <h4 className="text-sm font-bold text-white uppercase tracking-wider mb-4">
               For Truck Owners
             </h4>
-            <ul className="space-y-2.5 text-sm">
-              <li>
-                <Link to="/driver-dashboard" className="hover:text-brand-400 transition-colors">
-                  Browse Matching Loads
-                </Link>
-              </li>
-              <li>
-                <Link to="/auth?role=driver&tab=register" className="hover:text-brand-400 transition-colors">
-                  Register Your Fleet
-                </Link>
-              </li>
-              <li>
-                <Link to="/driver-dashboard" className="hover:text-brand-400 transition-colors">
-                  Driver Earnings Portal
-                </Link>
-              </li>
-              <li>
-                <Link to="/admin-dashboard" className="hover:text-brand-400 transition-colors">
-                  Fleet Admin Oversight
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          {/* Column 3: Contact & Demo Reset */}
-          <div>
-            <h4 className="text-sm font-bold text-white uppercase tracking-wider mb-4">
-              Dispatch & Support
-            </h4>
             <ul className="space-y-2.5 text-sm text-slate-400">
-              <li className="flex items-center gap-2">
-                <Phone className="w-4 h-4 text-brand-500" />
-                <span>+91 361 299-FAST / 1800-SUPERFAST</span>
+              <li>
+                <Link to="/driver-dashboard" className="hover:text-white transition-colors">
+                  Find Matching Loads
+                </Link>
               </li>
-              <li className="flex items-center gap-2">
-                <Mail className="w-4 h-4 text-brand-500" />
-                <span>dispatch@superfast.io</span>
+              <li>
+                <Link to="/driver-dashboard?tab=return" className="hover:text-white transition-colors text-emerald-400 font-semibold">
+                  Don't Return Empty
+                </Link>
               </li>
-              <li className="flex items-center gap-2">
-                <MapPin className="w-4 h-4 text-brand-500" />
-                <span>Guwahati & Tinsukia, Assam</span>
+              <li>
+                <Link to="/auth?tab=register&role=driver" className="hover:text-white transition-colors">
+                  Attach Your Truck
+                </Link>
               </li>
-              <li className="pt-2">
-                <button
-                  onClick={resetAllData}
-                  className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-brand-400 bg-navy-800 hover:bg-navy-700 px-3 py-1.5 rounded-lg border border-navy-700 transition-all"
-                  title="Reset all mock trucks, loads and bids"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Reset Demo Sandbox</span>
-                </button>
+              <li>
+                <Link to="/driver-dashboard?tab=earnings" className="hover:text-white transition-colors">
+                  Earnings & History
+                </Link>
               </li>
             </ul>
           </div>
 
         </div>
 
-        {/* Bottom Bar */}
-        <div className="pt-8 border-t border-navy-800 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
-          <p>© 2026 SuperFast Logistics Technologies Inc. All rights reserved.</p>
+        {/* Bottom credits */}
+        <div className="pt-8 border-t border-navy-900 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-4">
+          <p>© {new Date().getFullYear()} SuperFast Logistics Private Limited. All rights reserved.</p>
           <div className="flex items-center gap-6">
-            <span className="hover:text-slate-300 cursor-pointer">Privacy Policy</span>
-            <span className="hover:text-slate-300 cursor-pointer">Terms of Service</span>
-            <span className="hover:text-slate-300 cursor-pointer">Carrier Standards</span>
-            <span className="hover:text-slate-300 cursor-pointer">API Docs</span>
+            <span className="text-slate-400">Assam's #1 Truck Logistics Platform</span>
+            <span>•</span>
+            <span>Made with pride in Assam</span>
           </div>
         </div>
 
@@ -176,4 +172,3 @@ export const Footer: React.FC = () => {
     </footer>
   );
 };
-

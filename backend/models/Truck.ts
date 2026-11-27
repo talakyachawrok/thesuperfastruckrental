@@ -55,14 +55,6 @@ const TruckSchema = new Schema<ITruck>(
     plateNumber: { type: String, required: true, index: true },
     type: { 
       type: String, 
-      enum: [
-        'Heavy Semi-Trailer',
-        'Medium Box Truck',
-        'Flatbed Truck',
-        'Refrigerated (Reefer)',
-        'Mini Truck / Pickup',
-        'Container Carrier'
-      ],
       required: true,
       index: true
     },

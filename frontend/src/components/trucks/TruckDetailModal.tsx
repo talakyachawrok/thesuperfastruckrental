@@ -65,7 +65,7 @@ export const TruckDetailModal: React.FC<TruckDetailModalProps> = ({ truck, onClo
             <div className="text-right">
               <span className="text-xs text-slate-300">Standard rate from</span>
               <div className="text-2xl sm:text-3xl font-black text-brand-400">
-                ${truck.ratePerKm.toFixed(2)}<span className="text-xs text-slate-300 font-normal">/km</span>
+                ₹{truck.ratePerKm}<span className="text-xs text-slate-300 font-normal">/km</span>
               </div>
             </div>
           </div>
@@ -201,7 +201,7 @@ export const TruckDetailModal: React.FC<TruckDetailModalProps> = ({ truck, onClo
             <div>
               <span className="text-xs text-slate-400">Fixed Base Booking Rate</span>
               <p className="text-xl font-black text-slate-900 dark:text-white">
-                ${truck.fixedBasePrice} <span className="text-xs font-normal text-slate-500">+ mileage</span>
+                ₹{truck.fixedBasePrice} <span className="text-xs font-normal text-slate-500">+ mileage</span>
               </p>
             </div>
             <div className="flex items-center gap-3">
