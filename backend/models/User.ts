@@ -56,7 +56,7 @@ UserSchema.pre<IUser>('save', async function (next) {
 });
 
 UserSchema.methods.matchPassword = async function (enteredPassword: string): Promise<boolean> {
-  if (!this.password) return true; // Allows demo instant login
+  if (!this.password) return false;
   return await bcrypt.compare(enteredPassword, this.password);
 };
 

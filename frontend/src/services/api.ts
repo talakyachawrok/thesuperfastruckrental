@@ -61,6 +61,15 @@ export const api = {
     return result;
   },
 
+  async resetPassword(data: { email: string; phone: string; newPassword: string }) {
+    const res = await fetch(`${API_BASE}/auth/reset-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    return await handleResponse<{ success: boolean; message: string }>(res);
+  },
+
   // Trucks
   async getTrucks(params?: Record<string, any>) {
     const qs = params ? '?' + new URLSearchParams(params).toString() : '';

@@ -7,9 +7,18 @@ interface AuthContextType {
   user: User | null;
   role: UserRole;
   isAuthenticated: boolean;
-  login: (email: string, role: UserRole) => boolean;
+  login: (emailOrPhone: string, selectedRole: UserRole, password?: string) => Promise<{ success: boolean; message?: string }>;
   loginAsDemo: (demoRole: UserRole) => void;
-  register: (user: Partial<User> & { name: string; email: string; role: UserRole; phone: string }) => boolean;
+  register: (data: {
+    name: string;
+    email: string;
+    role: UserRole;
+    phone: string;
+    password: string;
+    companyName?: string;
+    city?: string;
+  }) => Promise<{ success: boolean; message?: string }>;
+  resetPassword: (data: { email: string; phone: string; newPassword: string }) => Promise<{ success: boolean; message?: string }>;
   logout: () => void;
   switchRole: (newRole: UserRole) => void;
 }
@@ -23,11 +32,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       try {
         return JSON.parse(saved);
       } catch (e) {
-        return DEMO_USERS.customer;
+        return null;
       }
     }
-    // Default to Customer Demo so first visit has seamless rich experience
-    return DEMO_USERS.customer;
+    return null;
   });
 
   const role = user?.role || 'customer';
@@ -40,69 +48,81 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [user]);
 
-  const login = (email: string, selectedRole: UserRole): boolean => {
-    // Attempt backend login in parallel
-    api.login(email, selectedRole).catch(err => {
-      console.warn('[Auth API] Backend login queued/local:', err.message);
-    });
+  const login = async (
+    emailOrPhone: string,
+    selectedRole: UserRole,
+    password?: string
+  ): Promise<{ success: boolean; message?: string }> => {
+    try {
+      const res = await api.login(emailOrPhone, selectedRole, password);
+      if (res && res.user) {
+        setUser(res.user);
+        return { success: true, message: 'Signed in successfully' };
+      }
+      return { success: false, message: 'Could not complete login' };
+    } catch (err: any) {
+      console.warn('[Auth API] Login error:', err.message);
 
-    // If email matches one of the demo users, log in as that demo user
-    const matched = Object.values(DEMO_USERS).find(u => u.email.toLowerCase() === email.toLowerCase());
-    if (matched) {
-      setUser(matched);
-      return true;
+      // Check if matching demo user for offline or instant demo testing
+      const matched = Object.values(DEMO_USERS).find(
+        (u) => u.email.toLowerCase() === emailOrPhone.toLowerCase()
+      );
+      if (matched && (!password || password === 'superfast123' || password === 'demo123')) {
+        setUser(matched);
+        return { success: true, message: `Signed in with demo profile (${matched.name})` };
+      }
+
+      return { success: false, message: err.message || 'Login failed. Please check your credentials.' };
     }
-
-    // Otherwise create session for entered email
-    const newUser: User = {
-      id: `usr-${Date.now().toString().slice(-5)}`,
-      name: email.split('@')[0].replace(/[._]/g, ' ').replace(/\b\w/g, l => l.toUpperCase()),
-      email,
-      role: selectedRole,
-      phone: '+91 98540 ' + Math.floor(10000 + Math.random() * 90000),
-      avatar: selectedRole === 'driver' 
-        ? 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=80'
-        : 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=300&q=80',
-      companyName: selectedRole === 'customer' ? 'Brahmaputra Freight Traders' : 'Assam SuperFast Express',
-      isVerified: true,
-      city: selectedRole === 'customer' ? 'Guwahati, Assam' : 'Tinsukia, Assam',
-    };
-    setUser(newUser);
-    return true;
   };
 
   const loginAsDemo = (demoRole: UserRole) => {
-    api.demoLogin(demoRole).catch(err => {
-      console.warn('[Auth API] Demo login sync:', err.message);
-    });
     const demoUser = DEMO_USERS[demoRole];
     setUser(demoUser);
+    api.demoLogin(demoRole).catch((err) => {
+      console.warn('[Auth API] Demo login sync:', err.message);
+    });
   };
 
-  const register = (data: Partial<User> & { name: string; email: string; role: UserRole; phone: string }): boolean => {
-    api.register(data).catch(err => {
-      console.warn('[Auth API] Registration sync:', err.message);
-    });
+  const register = async (data: {
+    name: string;
+    email: string;
+    role: UserRole;
+    phone: string;
+    password: string;
+    companyName?: string;
+    city?: string;
+  }): Promise<{ success: boolean; message?: string }> => {
+    try {
+      const res = await api.register(data);
+      if (res && res.user) {
+        setUser(res.user);
+        return { success: true, message: 'Account registered successfully!' };
+      }
+      return { success: false, message: 'Registration could not be completed' };
+    } catch (err: any) {
+      console.warn('[Auth API] Registration error:', err.message);
+      return { success: false, message: err.message || 'Registration failed' };
+    }
+  };
 
-    const newUser: User = {
-      id: `usr-${Date.now().toString().slice(-5)}`,
-      name: data.name,
-      email: data.email,
-      role: data.role,
-      phone: data.phone,
-      companyName: data.companyName || (data.role === 'customer' ? 'Assam Tea & Goods Shipper' : 'Gogoi Logistics Partner'),
-      avatar: data.avatar || (data.role === 'driver' 
-        ? 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=300&q=80'
-        : 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=300&q=80'),
-      isVerified: data.role === 'customer',
-      city: data.city || 'Tinsukia, Assam',
-    };
-    setUser(newUser);
-    return true;
+  const resetPassword = async (data: {
+    email: string;
+    phone: string;
+    newPassword: string;
+  }): Promise<{ success: boolean; message?: string }> => {
+    try {
+      const res = await api.resetPassword(data);
+      return { success: true, message: res.message || 'Password reset successfully!' };
+    } catch (err: any) {
+      console.warn('[Auth API] Reset password error:', err.message);
+      return { success: false, message: err.message || 'Password reset failed' };
+    }
   };
 
   const logout = () => {
     localStorage.removeItem('superfast_token');
+    localStorage.removeItem('superfast_auth_user');
     setUser(null);
   };
 
@@ -119,6 +139,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         login,
         loginAsDemo,
         register,
+        resetPassword,
         logout,
         switchRole,
       }}
@@ -135,4 +156,3 @@ export const useAuth = () => {
   }
   return context;
 };
-
