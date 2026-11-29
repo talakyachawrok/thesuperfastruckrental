@@ -1,7 +1,6 @@
-import express, { Request, Response } from 'express';
+import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
-import { connectDB, isDBConnected } from './config/db';
-import { seedDatabaseIfEmpty } from './seed/assamSeed';
+import { isDBConnected } from './config/db';
 import { errorHandler } from './middleware/errorHandler';
 
 // Route imports
@@ -24,21 +23,36 @@ app.use(cors({
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 
-// Ensure DB connection for incoming requests
-app.use(async (req, res, next) => {
-  try {
-    const conn = await connectDB();
-    if (conn) {
-      await seedDatabaseIfEmpty();
-    }
-  } catch (err) {
-    // Keep server running and report through health endpoint
-    console.warn('[MongoDB Middleware] Database connection attempt failed:', (err as any).message);
+/**
+ * Database Readiness Guard
+ * Prevents database queries from executing when MongoDB is not connected,
+ * returning a clean 503 instead of crashing with unhandled Mongoose buffer errors.
+ */
+export const dbGuard = (req: Request, res: Response, next: NextFunction) => {
+  if (isDBConnected()) {
+    return next();
   }
-  next();
-});
 
-// Root & Health Diagnostics Routes
+  const uriMissing = !process.env.MONGODB_URI?.trim() ||
+    process.env.MONGODB_URI.includes('<db_password>') ||
+    process.env.MONGODB_URI.includes('<password>');
+
+  if (uriMissing) {
+    return res.status(503).json({
+      success: false,
+      message: 'Database is not configured. Please ensure MONGODB_URI is set in your Render environment variables.',
+      code: 'DB_NOT_CONFIGURED',
+    });
+  }
+
+  return res.status(503).json({
+    success: false,
+    message: 'Database connection is initializing or currently unavailable. Please try again in a few moments.',
+    code: 'DB_NOT_READY',
+  });
+};
+
+// Root & Health Diagnostics Routes (Public - does not require active DB)
 app.get('/', (req: Request, res: Response) => {
   res.json({
     success: true,
@@ -65,25 +79,24 @@ app.get('/api/health', (req: Request, res: Response) => {
     timestamp: new Date().toISOString(),
     database: {
       connected,
-      status: connected ? 'operational' : uriConfigured ? 'connecting' : 'pending_configuration',
+      status: connected ? 'operational' : uriConfigured ? 'connecting_or_firewalled' : 'pending_configuration',
       message: connected
         ? 'Connected to MongoDB Atlas cluster (Database: superfast)'
         : uriConfigured
-          ? 'Attempting to establish connection with MongoDB Atlas cluster...'
-          : 'MongoDB connection string is pending in root .env. Please paste your MongoDB Atlas URI.',
+          ? 'MongoDB URI is configured, but database is not connected. If deploying on Render, ensure 0.0.0.0/0 is added to MongoDB Atlas Network Access.'
+          : 'MONGODB_URI environment variable is missing or placeholder in Render configuration.',
     },
   });
 });
 
-// API Routes
-app.use('/api/auth', authRoutes);
-app.use('/api/trucks', truckRoutes);
-app.use('/api/loads', loadRoutes);
-app.use('/api/offers', offerRoutes);
-app.use('/api/bookings', bookingRoutes);
-app.use('/api/admin', adminRoutes);
-app.use('/api/notifications', notificationRoutes);
+// Database-dependent API Routes (Protected by dbGuard)
+app.use('/api/auth', dbGuard, authRoutes);
+app.use('/api/trucks', dbGuard, truckRoutes);
+app.use('/api/loads', dbGuard, loadRoutes);
+app.use('/api/offers', dbGuard, offerRoutes);
+app.use('/api/bookings', dbGuard, bookingRoutes);
+app.use('/api/admin', dbGuard, adminRoutes);
+app.use('/api/notifications', dbGuard, notificationRoutes);
 
 // Global Error Handler
 app.use(errorHandler);
-

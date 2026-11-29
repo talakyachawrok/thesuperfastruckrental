@@ -7,6 +7,8 @@ import dns from 'node:dns';
  */
 
 const dohCache = new Map<string, string>();
+// Pre-populate known public DNS resolvers to avoid recursive DNS lookups
+dohCache.set('dns.google', '8.8.8.8');
 
 // Fallback for SRV records (e.g. _mongodb._tcp.cluster0.mgsd0db.mongodb.net)
 const originalResolveSrv = dns.resolveSrv.bind(dns);

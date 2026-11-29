@@ -129,6 +129,19 @@ export async function registerUser(req: Request, res: Response) {
     });
   } catch (err: any) {
     console.error('[Register Error]', err);
+    if (err.code === 11000) {
+      const field = Object.keys(err.keyPattern || {})[0] || 'credential';
+      return res.status(400).json({
+        success: false,
+        message: `An account with this ${field} already exists. Please sign in or use different details.`,
+      });
+    }
+    if (err.name === 'ValidationError') {
+      return res.status(400).json({
+        success: false,
+        message: err.message,
+      });
+    }
     res.status(500).json({ success: false, message: err.message || 'Server error during registration' });
   }
 }
