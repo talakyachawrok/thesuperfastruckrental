@@ -1,6 +1,8 @@
 import { Request, Response } from 'express';
+import mongoose from 'mongoose';
 import { User, UserRole } from '../models/User';
 import { generateToken, AuthRequest } from '../middleware/auth';
+import { ensureDBConnected, isDBConnected, getDBDiagnostics } from '../config/db';
 
 /**
  * Validates password requirements:
@@ -35,6 +37,19 @@ export function isPhoneValid(phone: string): boolean {
 
 export async function registerUser(req: Request, res: Response) {
   try {
+    // Step 1: Ensure database connection is ready before attempting any query
+    const dbReady = await ensureDBConnected(8000);
+    if (!dbReady || !isDBConnected()) {
+      const diag = getDBDiagnostics();
+      console.warn('[Register Safe Diagnostics] MongoDB is not ready at registration call. State:', diag.stateName);
+      return res.status(503).json({
+        success: false,
+        message: 'Database connection is initializing or currently unavailable. Please ensure 0.0.0.0/0 is whitelisted in MongoDB Atlas Network Access.',
+        code: 'DB_NOT_READY',
+        diagnostics: diag,
+      });
+    }
+
     const { name, email, password, role, phone, companyName, city, avatar } = req.body;
 
     // Validate required fields
@@ -75,7 +90,7 @@ export async function registerUser(req: Request, res: Response) {
       });
     }
 
-    // Check duplicate email
+    // Step 2: Check duplicate email using User model on connected instance
     const emailExists = await User.findOne({ email: email.toLowerCase().trim() });
     if (emailExists) {
       return res.status(400).json({
@@ -84,7 +99,7 @@ export async function registerUser(req: Request, res: Response) {
       });
     }
 
-    // Check duplicate phone
+    // Step 3: Check duplicate phone
     const phoneExists = await User.findOne({ phone: phone.trim() });
     if (phoneExists) {
       return res.status(400).json({
@@ -93,6 +108,7 @@ export async function registerUser(req: Request, res: Response) {
       });
     }
 
+    // Step 4: Create user with pre-save bcrypt password hashing
     const id = `usr-${Date.now().toString().slice(-6)}`;
     const user = await User.create({
       id,
@@ -148,6 +164,15 @@ export async function registerUser(req: Request, res: Response) {
 
 export async function loginUser(req: Request, res: Response) {
   try {
+    const dbReady = await ensureDBConnected(8000);
+    if (!dbReady || !isDBConnected()) {
+      return res.status(503).json({
+        success: false,
+        message: 'Database connection is initializing or currently unavailable. Please try again in a few moments.',
+        code: 'DB_NOT_READY',
+      });
+    }
+
     const { email, password } = req.body;
 
     if (!email || typeof email !== 'string' || !email.trim()) {
@@ -218,6 +243,15 @@ export async function loginUser(req: Request, res: Response) {
 
 export async function resetPassword(req: Request, res: Response) {
   try {
+    const dbReady = await ensureDBConnected(8000);
+    if (!dbReady || !isDBConnected()) {
+      return res.status(503).json({
+        success: false,
+        message: 'Database connection is initializing or currently unavailable. Please try again in a few moments.',
+        code: 'DB_NOT_READY',
+      });
+    }
+
     const { email, phone, newPassword } = req.body;
 
     if (!email || !isEmailValid(email)) {
@@ -268,6 +302,15 @@ export async function resetPassword(req: Request, res: Response) {
 
 export async function demoLogin(req: Request, res: Response) {
   try {
+    const dbReady = await ensureDBConnected(8000);
+    if (!dbReady || !isDBConnected()) {
+      return res.status(503).json({
+        success: false,
+        message: 'Database connection is initializing or currently unavailable. Please try again in a few moments.',
+        code: 'DB_NOT_READY',
+      });
+    }
+
     const { role } = req.params;
     const targetEmail =
       role === 'driver'

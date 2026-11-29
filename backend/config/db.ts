@@ -14,8 +14,7 @@ dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
 
 /**
- * Global connection cache for resilient connection reuse
- * Prevents multiple connections across runtime lifecycles
+ * Global connection cache for resilient connection reuse across invocations
  */
 interface MongooseCache {
   conn: typeof mongoose | null;
@@ -33,13 +32,15 @@ if (!global.mongooseCache) {
   global.mongooseCache = cached;
 }
 
+const READY_STATE_NAMES = ['disconnected', 'connected', 'connecting', 'disconnecting'] as const;
+
 let listenersConfigured = false;
 function setupConnectionListeners() {
   if (listenersConfigured) return;
   listenersConfigured = true;
 
   mongoose.connection.on('connected', () => {
-    console.log('[MongoDB] Connection state: CONNECTED (readyState=1)');
+    console.log('[MongoDB] Connection event: CONNECTED (readyState=1)');
   });
 
   mongoose.connection.on('error', (err) => {
@@ -47,19 +48,19 @@ function setupConnectionListeners() {
   });
 
   mongoose.connection.on('disconnected', () => {
-    console.warn('[MongoDB] Connection state: DISCONNECTED');
+    console.warn('[MongoDB] Connection event: DISCONNECTED (readyState=0)');
     cached.conn = null;
     cached.promise = null;
   });
 
   mongoose.connection.on('reconnected', () => {
-    console.log('[MongoDB] Connection state: RECONNECTED');
+    console.log('[MongoDB] Connection event: RECONNECTED (readyState=1)');
   });
 }
 
 /**
  * Validates and returns the configured MongoDB URI safely
- * Does not expose passwords in logs or return placeholder values
+ * Never exposes passwords or tokens in logs
  */
 export function getSafeMongoUri(): string | null {
   const uri = process.env.MONGODB_URI?.trim();
@@ -73,8 +74,15 @@ export function getSafeMongoUri(): string | null {
 }
 
 /**
+ * Checks if the primary Mongoose instance is fully connected
+ */
+export function isDBConnected(): boolean {
+  return mongoose.connection.readyState === 1;
+}
+
+/**
  * Connects to MongoDB Atlas using Mongoose
- * Uses connection caching and standard command buffering
+ * Uses singleton caching and ensures bufferCommands is NEVER disabled
  */
 export async function connectDB(): Promise<typeof mongoose | null> {
   // If already connected, return cached instance immediately
@@ -95,7 +103,7 @@ export async function connectDB(): Promise<typeof mongoose | null> {
     return null;
   }
 
-  // If a connection promise is already pending, wait for it
+  // If a connection promise is already in flight, reuse it
   if (cached.promise) {
     return cached.promise;
   }
@@ -107,23 +115,23 @@ export async function connectDB(): Promise<typeof mongoose | null> {
     socketTimeoutMS: 45000,
     dbName: 'superfast',
     autoIndex: true,
-    // Note: Do NOT set bufferCommands: false here.
-    // Keeping bufferCommands enabled ensures Mongoose buffers queries during initial handshake
-    // instead of throwing "Cannot call users.findOne() before initial connection is complete".
   };
 
   setupConnectionListeners();
 
-  cached.promise = mongoose.connect(uri, opts).then((mongooseInstance) => {
-    console.log(`[MongoDB] Connected successfully to Atlas cluster (Database: superfast)`);
-    cached.conn = mongooseInstance;
-    return mongooseInstance;
-  }).catch((error) => {
-    cached.promise = null;
-    cached.conn = null;
-    console.error('[MongoDB] Connection failed:', error.message);
-    throw error;
-  });
+  cached.promise = mongoose
+    .connect(uri, opts)
+    .then((mongooseInstance) => {
+      console.log(`[MongoDB] Connected successfully to Atlas cluster (Database: superfast)`);
+      cached.conn = mongooseInstance;
+      return mongooseInstance;
+    })
+    .catch((error) => {
+      cached.promise = null;
+      cached.conn = null;
+      console.error('[MongoDB] Connection failed:', error.message);
+      throw error;
+    });
 
   try {
     cached.conn = await cached.promise;
@@ -132,6 +140,37 @@ export async function connectDB(): Promise<typeof mongoose | null> {
     cached.promise = null;
     cached.conn = null;
     throw error;
+  }
+}
+
+/**
+ * Active connection waiter for endpoints.
+ * Ensures the connection is ready before database operations run.
+ * Waits up to timeoutMs if a connection is currently handshaking or reconnecting.
+ */
+export async function ensureDBConnected(timeoutMs = 10000): Promise<boolean> {
+  if (mongoose.connection.readyState === 1) {
+    return true;
+  }
+
+  const uri = getSafeMongoUri();
+  if (!uri) {
+    return false;
+  }
+
+  try {
+    const connectPromise = connectDB();
+    if (!connectPromise) return false;
+
+    const timeoutPromise = new Promise<boolean>((resolve) =>
+      setTimeout(() => resolve(mongoose.connection.readyState === 1), timeoutMs)
+    );
+
+    await Promise.race([connectPromise, timeoutPromise]);
+    return mongoose.connection.readyState === 1;
+  } catch (err: any) {
+    console.warn('[MongoDB ensureDBConnected] Attempt resulted in:', err.message);
+    return false;
   }
 }
 
@@ -151,7 +190,7 @@ export async function connectWithRetry(maxRetries = 3, delayMs = 2000): Promise<
         console.log(`[MongoDB] Retrying connection (Attempt ${attempt}/${maxRetries})...`);
       }
       const conn = await connectDB();
-      if (conn && isDBConnected()) {
+      if (conn && mongoose.connection.readyState === 1) {
         return conn;
       }
     } catch (err: any) {
@@ -169,6 +208,25 @@ export async function connectWithRetry(maxRetries = 3, delayMs = 2000): Promise<
   return null;
 }
 
-export function isDBConnected(): boolean {
-  return mongoose.connection.readyState === 1;
+/**
+ * Returns safe diagnostic info about MongoDB connection state without exposing secrets
+ */
+export function getDBDiagnostics() {
+  const readyState = mongoose.connection.readyState;
+  const stateName = READY_STATE_NAMES[readyState] || 'unknown';
+  const uriConfigured = Boolean(
+    process.env.MONGODB_URI?.trim() &&
+    !process.env.MONGODB_URI.includes('<db_password>') &&
+    !process.env.MONGODB_URI.includes('<password>')
+  );
+
+  return {
+    connected: readyState === 1,
+    readyState,
+    stateName,
+    uriConfigured,
+    modelCount: Object.keys(mongoose.models).length,
+    userModelRegistered: Boolean(mongoose.models.User),
+    models: Object.keys(mongoose.models),
+  };
 }

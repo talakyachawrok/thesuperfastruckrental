@@ -1,6 +1,6 @@
 import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
-import { isDBConnected } from './config/db';
+import { isDBConnected, ensureDBConnected, getDBDiagnostics } from './config/db';
 import { errorHandler } from './middleware/errorHandler';
 
 // Route imports
@@ -25,30 +25,36 @@ app.use(express.urlencoded({ extended: true }));
 
 /**
  * Database Readiness Guard
- * Prevents database queries from executing when MongoDB is not connected,
- * returning a clean 503 instead of crashing with unhandled Mongoose buffer errors.
+ * Prevents database queries from executing when MongoDB is not connected.
+ * Actively awaits in-flight connection handshakes before deciding to return 503.
  */
-export const dbGuard = (req: Request, res: Response, next: NextFunction) => {
+export const dbGuard = async (req: Request, res: Response, next: NextFunction) => {
   if (isDBConnected()) {
     return next();
   }
 
-  const uriMissing = !process.env.MONGODB_URI?.trim() ||
-    process.env.MONGODB_URI.includes('<db_password>') ||
-    process.env.MONGODB_URI.includes('<password>');
+  // Actively wait up to 5 seconds for in-flight connection or reconnect
+  const ready = await ensureDBConnected(5000);
+  if (ready && isDBConnected()) {
+    return next();
+  }
 
-  if (uriMissing) {
+  const diag = getDBDiagnostics();
+
+  if (!diag.uriConfigured) {
     return res.status(503).json({
       success: false,
       message: 'Database is not configured. Please ensure MONGODB_URI is set in your Render environment variables.',
       code: 'DB_NOT_CONFIGURED',
+      diagnostics: diag,
     });
   }
 
   return res.status(503).json({
     success: false,
-    message: 'Database connection is initializing or currently unavailable. Please try again in a few moments.',
+    message: 'Database connection is initializing or currently unavailable. Please ensure 0.0.0.0/0 is whitelisted in MongoDB Atlas Network Access.',
     code: 'DB_NOT_READY',
+    diagnostics: diag,
   });
 };
 
@@ -60,16 +66,12 @@ app.get('/', (req: Request, res: Response) => {
     serviceRegion: 'Assam, India',
     status: 'online',
     health: '/api/health',
+    diagnostics: '/api/diag',
   });
 });
 
 app.get('/api/health', (req: Request, res: Response) => {
-  const connected = isDBConnected();
-  const uriConfigured = Boolean(
-    process.env.MONGODB_URI?.trim() &&
-    !process.env.MONGODB_URI.includes('<db_password>') &&
-    !process.env.MONGODB_URI.includes('<password>')
-  );
+  const diag = getDBDiagnostics();
 
   res.json({
     success: true,
@@ -78,14 +80,28 @@ app.get('/api/health', (req: Request, res: Response) => {
     version: '1.0.0',
     timestamp: new Date().toISOString(),
     database: {
-      connected,
-      status: connected ? 'operational' : uriConfigured ? 'connecting_or_firewalled' : 'pending_configuration',
-      message: connected
+      connected: diag.connected,
+      readyState: diag.readyState,
+      stateName: diag.stateName,
+      status: diag.connected ? 'operational' : diag.uriConfigured ? 'connecting_or_firewalled' : 'pending_configuration',
+      uriConfigured: diag.uriConfigured,
+      modelsRegistered: diag.models,
+      userModelConnection: diag.userModelRegistered ? 'Registered on default connection' : 'Not registered',
+      message: diag.connected
         ? 'Connected to MongoDB Atlas cluster (Database: superfast)'
-        : uriConfigured
+        : diag.uriConfigured
           ? 'MongoDB URI is configured, but database is not connected. If deploying on Render, ensure 0.0.0.0/0 is added to MongoDB Atlas Network Access.'
           : 'MONGODB_URI environment variable is missing or placeholder in Render configuration.',
     },
+  });
+});
+
+app.get('/api/diag', (req: Request, res: Response) => {
+  res.json({
+    success: true,
+    timestamp: new Date().toISOString(),
+    nodeEnv: process.env.NODE_ENV || 'development',
+    database: getDBDiagnostics(),
   });
 });
 

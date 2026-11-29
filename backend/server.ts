@@ -12,7 +12,7 @@ dotenv.config({ path: path.resolve(__dirname, '../.env') });
 dotenv.config({ path: path.resolve(__dirname, './.env') });
 
 import { app } from './app';
-import { connectWithRetry, isDBConnected, getSafeMongoUri } from './config/db';
+import { connectWithRetry, isDBConnected, getSafeMongoUri, connectDB, getDBDiagnostics } from './config/db';
 import { seedDatabaseIfEmpty } from './seed/assamSeed';
 
 const PORT = Number(process.env.PORT) || 5000;
@@ -45,10 +45,31 @@ export async function startServer() {
       console.error(`⚠️ [Database Startup] Initial connection to MongoDB Atlas failed:`, err.message);
       console.error(`👉 Note for Render: Render uses dynamic IP addresses.`);
       console.error(`👉 Action: In MongoDB Atlas -> Network Access, add IP '0.0.0.0/0' (Allow access from anywhere).`);
-      console.error(`👉 The server will start so health checks pass, but DB routes will return 503 until connected.`);
+      console.error(`👉 Background retry task will automatically connect once Atlas access is allowed.`);
       console.error(`====================================================`);
+
+      // Start background reconnect task so the server automatically connects without redeploying
+      const retryInterval = setInterval(async () => {
+        if (isDBConnected()) {
+          clearInterval(retryInterval);
+          return;
+        }
+        try {
+          const reconnected = await connectDB();
+          if (reconnected && isDBConnected()) {
+            console.log(`✓ [Background Reconnect] Connected successfully to MongoDB Atlas!`);
+            await seedDatabaseIfEmpty();
+            clearInterval(retryInterval);
+          }
+        } catch {
+          // Keep retrying quietly
+        }
+      }, 5000);
     }
   }
+
+  const diag = getDBDiagnostics();
+  console.log(`[Database State] ReadyState: ${diag.readyState} (${diag.stateName})`);
 
   // 4. Start the Express server & 5. Accept API requests
   const server = app.listen(PORT, HOST, () => {
@@ -58,7 +79,8 @@ export async function startServer() {
     console.log(`🔗 Host Binding: http://${HOST}:${PORT}`);
     console.log(`🔗 API Base:     http://${HOST}:${PORT}/api`);
     console.log(`🩺 Health Check: http://${HOST}:${PORT}/api/health`);
-    console.log(`📦 DB Status:    ${isDBConnected() ? 'CONNECTED & OPERATIONAL' : 'DISCONNECTED / PENDING'}`);
+    console.log(`🔍 Diagnostics:  http://${HOST}:${PORT}/api/diag`);
+    console.log(`📦 DB Status:    ${isDBConnected() ? 'CONNECTED & OPERATIONAL' : 'CONNECTING / PENDING WHITELIST'}`);
     console.log(`====================================================`);
   });
 
