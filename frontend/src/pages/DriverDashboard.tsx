@@ -26,7 +26,7 @@ import {
 
 export const DriverDashboard: React.FC = () => {
   const { user } = useAuth();
-  const { loads, trucks, bookings, toggleTruckAvailability, updateBookingMilestone, addToast } = useData();
+  const { loads, trucks, bookings, submitDriverOffer, toggleTruckAvailability, updateBookingMilestone, addToast } = useData();
 
   // Selected or active driver truck
   const myTruck = trucks.find(t => t.driverId === user?.id) || trucks[0];
@@ -82,12 +82,37 @@ export const DriverDashboard: React.FC = () => {
     });
   };
 
-  const handleAcceptPrice = (load: LoadRequest) => {
-    addToast({
-      type: 'success',
-      title: 'Load Accepted!',
-      message: `You accepted ${load.originCity} ➔ ${load.destinationCity} at ₹${load.budgetMax.toLocaleString()}. Booking is being generated.`,
-    });
+  const handleAcceptPrice = async (load: LoadRequest) => {
+    try {
+      await submitDriverOffer({
+        loadRequestId: load.id,
+        driverId: user?.id || myTruck.driverId || 'drv-01',
+        driverName: user?.name || myTruck.driverName || 'Driver Partner',
+        driverPhone: user?.phone || myTruck.driverPhone || '+91 98540 12345',
+        driverAvatar: user?.avatar || myTruck.driverAvatar || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=300&q=80',
+        driverRating: 4.95,
+        truckId: myTruck.id,
+        truckName: myTruck.name,
+        truckType: myTruck.type,
+        plateNumber: myTruck.plateNumber,
+        offeredPrice: load.budgetMax,
+        originalBudget: load.budgetMax,
+        message: `Accepted shipper budget of ₹${load.budgetMax.toLocaleString()}. Ready for immediate dispatch.`,
+        estimatedHours: 12,
+      });
+
+      addToast({
+        type: 'success',
+        title: 'Price Accepted & Bid Submitted!',
+        message: `You accepted ${load.originCity} ➔ ${load.destinationCity} at ₹${load.budgetMax.toLocaleString()}. Bid placed in backend.`,
+      });
+    } catch (err: any) {
+      addToast({
+        type: 'error',
+        title: 'Could Not Submit Bid',
+        message: err.message || 'Error communicating with backend',
+      });
+    }
   };
 
   const handleClaimReturnLoad = (loadId: string, route: string, price: string) => {
@@ -380,8 +405,17 @@ export const DriverDashboard: React.FC = () => {
               Showing verified loads matching your route from <strong>{currentLocation}</strong> to <strong>{destination}</strong>.
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              {displayedMatchingLoads.map((load) => (
+            {displayedMatchingLoads.length === 0 ? (
+              <div className="p-12 text-center bg-white dark:bg-navy-900 border border-slate-200 dark:border-navy-800 rounded-3xl space-y-2">
+                <TruckIcon className="w-12 h-12 text-slate-400 mx-auto" />
+                <h3 className="font-bold text-slate-800 dark:text-white text-base">No matching loads available right now</h3>
+                <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                  No open cargo requests were found along {currentLocation.split(',')[0]} ➔ {destination.split(',')[0]}. New loads are posted continuously throughout Assam.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                {displayedMatchingLoads.map((load) => (
                 <div
                   key={load.id}
                   className="p-6 rounded-3xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-navy-800 shadow-sm hover:border-brand-500/50 hover:shadow-xl transition-all space-y-4 flex flex-col justify-between"
@@ -459,8 +493,9 @@ export const DriverDashboard: React.FC = () => {
                 </div>
               ))}
             </div>
-          </div>
-        )}
+          )}
+        </div>
+      )}
 
         {/* ACTIVE TRIPS TAB */}
         {activeTab === 'trips' && (

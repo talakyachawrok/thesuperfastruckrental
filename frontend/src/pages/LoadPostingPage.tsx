@@ -42,7 +42,7 @@ const TRUCK_TYPES: (TruckType | 'Any Suitable')[] = [
 ];
 
 export const LoadPostingPage: React.FC = () => {
-  const { createLoadRequest } = useData();
+  const { createLoadRequest, addToast } = useData();
   const { user, role, switchRole } = useAuth();
   const navigate = useNavigate();
 
@@ -101,7 +101,7 @@ export const LoadPostingPage: React.FC = () => {
     else handleSubmit();
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     setIsSubmitting(true);
 
     // Make sure persona is customer to see the posted load
@@ -109,30 +109,37 @@ export const LoadPostingPage: React.FC = () => {
       switchRole('customer');
     }
 
-    createLoadRequest({
-      customerId: user?.id || 'usr-cust-1',
-      customerName,
-      customerPhone,
-      customerEmail,
-      originCity,
-      originAddress,
-      destinationCity,
-      destinationAddress,
-      pickupDate,
-      cargoCategory,
-      goodsDescription,
-      weightKg,
-      volumeM3,
-      requiredTruckType,
-      budgetMax,
-      specialRequirements,
-      isUrgent,
-    });
+    try {
+      await createLoadRequest({
+        customerId: user?.id || 'usr-cust-1',
+        customerName,
+        customerPhone,
+        customerEmail,
+        originCity,
+        originAddress,
+        destinationCity,
+        destinationAddress,
+        pickupDate,
+        cargoCategory,
+        goodsDescription,
+        weightKg,
+        volumeM3,
+        requiredTruckType,
+        budgetMax,
+        specialRequirements,
+        isUrgent,
+      });
 
-    setTimeout(() => {
-      setIsSubmitting(false);
       navigate('/customer-dashboard');
-    }, 600);
+    } catch (err: any) {
+      addToast({
+        type: 'error',
+        title: 'Post Failed',
+        message: err.message || 'Could not post load to backend',
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (

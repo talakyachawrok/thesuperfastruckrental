@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Truck, CargoCategory } from '../../types';
 import { useData } from '../../context/DataContext';
+import { useAuth } from '../../context/AuthContext';
 import { POPULAR_CITIES } from '../../data/mockData';
 import { X, CheckCircle, ShieldCheck, MapPin, Calendar, Scale, DollarSign, Truck as TruckIcon } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -24,6 +25,7 @@ const CARGO_OPTIONS: CargoCategory[] = [
 
 export const BookingModal: React.FC<BookingModalProps> = ({ truck, onClose }) => {
   const { bookTruckDirectly } = useData();
+  const { user } = useAuth();
   const navigate = useNavigate();
 
   const [originCity, setOriginCity] = useState(truck.returnTripMatch?.origin || truck.currentLocation);
@@ -45,28 +47,32 @@ export const BookingModal: React.FC<BookingModalProps> = ({ truck, onClose }) =>
   const finalPrice = Math.round(standardPrice * discountMultiplier);
   const savings = standardPrice - finalPrice;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
 
-    const booking = bookTruckDirectly(truck.id, {
-      originCity,
-      originAddress,
-      destinationCity,
-      destinationAddress,
-      cargoCategory,
-      weightKg,
-      pickupDate,
-      estimatedDeliveryDate: new Date(Date.now() + 86400000 * 2).toISOString().split('T')[0],
-      customerNotes: notes,
-    });
+    try {
+      const booking = await bookTruckDirectly(truck.id, {
+        originCity,
+        originAddress,
+        destinationCity,
+        destinationAddress,
+        cargoCategory,
+        weightKg,
+        pickupDate,
+        estimatedDeliveryDate: new Date(Date.now() + 86400000 * 2).toISOString().split('T')[0],
+        customerNotes: notes,
+        customerId: user?.id,
+        customerName: user?.name,
+        customerPhone: user?.phone,
+      });
 
-    if (booking) {
-      setTimeout(() => {
-        setIsSubmitting(false);
+      if (booking) {
         onClose();
         navigate('/customer-dashboard');
-      }, 500);
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 

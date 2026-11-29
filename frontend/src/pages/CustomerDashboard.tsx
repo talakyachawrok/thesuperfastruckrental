@@ -31,16 +31,19 @@ export const CustomerDashboard: React.FC = () => {
   const [selectedLoadForOffers, setSelectedLoadForOffers] = useState<LoadRequest | null>(null);
 
   // Customer specific items
-  const myLoads = loads.filter(l => l.customerId === user?.id || l.customerEmail === user?.email || l.customerName === user?.name);
-  // Also fallback to all loads if none matched so demo always shows data
-  const displayedLoads = myLoads.length > 0 ? myLoads : loads;
+  const myLoads = loads.filter(l => 
+    !user || l.customerId === user.id || l.customerEmail === user.email || l.customerName === user.name
+  );
+  const myBookings = bookings.filter(b => 
+    !user || b.customerId === user.id || b.customerPhone === user.phone || b.customerName === user.name
+  );
 
-  const activeBookings = bookings.filter(b => b.status !== 'delivered' && b.status !== 'completed');
-  const completedBookings = bookings.filter(b => b.status === 'delivered' || b.status === 'completed');
+  const activeBookings = myBookings.filter(b => b.status !== 'delivered' && b.status !== 'completed');
+  const completedBookings = myBookings.filter(b => b.status === 'delivered' || b.status === 'completed');
 
   // Stats calculation
-  const totalSpent = bookings.reduce((sum, b) => sum + b.finalPrice, 0);
-  const totalSaved = bookings.reduce((sum, b) => sum + (b.savingsAmount || 0), 0);
+  const totalSpent = myBookings.reduce((sum, b) => sum + b.finalPrice, 0);
+  const totalSaved = myBookings.reduce((sum, b) => sum + (b.savingsAmount || 0), 0);
 
   // Offers for selected load
   const offersForSelectedLoad = selectedLoadForOffers 
@@ -115,7 +118,7 @@ export const CustomerDashboard: React.FC = () => {
           <div>
             <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Posted Cargo Loads</span>
             <div className="text-2xl font-black text-slate-900 dark:text-white mt-0.5">
-              {displayedLoads.length}
+              {myLoads.length}
             </div>
           </div>
         </div>
@@ -172,7 +175,7 @@ export const CustomerDashboard: React.FC = () => {
         >
           <span>My Freight Requests & Quotes</span>
           <span className="px-2 py-0.5 rounded-full text-[10px] bg-slate-200 dark:bg-navy-700 text-slate-700 dark:text-slate-300 font-extrabold">
-            {displayedLoads.length}
+            {myLoads.length}
           </span>
         </button>
 
@@ -290,13 +293,23 @@ export const CustomerDashboard: React.FC = () => {
       {/* TAB CONTENT: MY FREIGHT REQUESTS */}
       {activeTab === 'loads' && (
         <div className="space-y-4">
-          {displayedLoads.map((load) => {
-            const hasOffers = load.offersCount > 0;
-            return (
-              <div
-                key={load.id}
-                className="bg-white dark:bg-navy-900 border border-slate-200 dark:border-navy-800 rounded-2xl p-5 shadow-sm space-y-4 hover:border-brand-500/50 transition-all"
-              >
+          {myLoads.length === 0 ? (
+            <div className="text-center py-12 bg-white dark:bg-navy-900 border border-slate-200 dark:border-navy-800 rounded-3xl p-6">
+              <Package className="w-12 h-12 text-slate-400 mx-auto mb-2" />
+              <h3 className="font-bold text-slate-800 dark:text-white">You haven't posted any freight loads yet</h3>
+              <p className="text-xs text-slate-500 mt-1">Broadcast your cargo requirements to receive verified trucker bids.</p>
+              <Link to="/post-load" className="mt-3 inline-block px-4 py-2 rounded-xl text-xs font-bold bg-brand-500 text-white">
+                Post New Cargo Load
+              </Link>
+            </div>
+          ) : (
+            myLoads.map((load) => {
+              const hasOffers = load.offersCount > 0;
+              return (
+                <div
+                  key={load.id}
+                  className="bg-white dark:bg-navy-900 border border-slate-200 dark:border-navy-800 rounded-2xl p-5 shadow-sm space-y-4 hover:border-brand-500/50 transition-all"
+                >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-navy-800">
                   <div className="flex items-center gap-2.5">
                     <span className="text-xs font-bold text-slate-900 dark:text-white">
@@ -357,7 +370,7 @@ export const CustomerDashboard: React.FC = () => {
                 </div>
               </div>
             );
-          })}
+          }))}
         </div>
       )}
 

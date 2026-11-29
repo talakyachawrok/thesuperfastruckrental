@@ -108,54 +108,59 @@ export const CustomerBookingPage: React.FC = () => {
   // Available real trucks matching this route or category
   const matchingTrucks = trucks.filter(t => t.isAvailable);
 
-  const handleCompleteBooking = (truckIdToBook?: string) => {
+  const handleCompleteBooking = async (truckIdToBook?: string) => {
     setIsSubmitting(true);
 
-    if (truckIdToBook) {
-      // Direct booking
-      bookTruckDirectly(truckIdToBook, {
-        originCity: pickupCity,
-        originAddress: pickupAddress || `${pickupCity} Main Cargo Gate`,
-        destinationCity: destCity,
-        destinationAddress: destAddress || `${destCity} Central Delivery Yard`,
-        cargoCategory: goodsType as any,
-        weightKg,
-        pickupDate,
-        estimatedDeliveryDate: new Date(Date.now() + 86400000 * 2).toISOString().split('T')[0],
-        customerNotes: description,
-      });
-    } else {
-      // Post load request
-      createLoadRequest({
-        customerId: user?.id || 'usr-guest',
-        customerName: customerName || 'Shipper',
-        customerPhone: customerPhone || '+91 98540 12345',
-        customerEmail: user?.email || 'shipper@superfast.in',
-        originCity: pickupCity,
-        originAddress: pickupAddress || `${pickupCity} Cargo Hub`,
-        destinationCity: destCity,
-        destinationAddress: destAddress || `${destCity} Transport Hub`,
-        pickupDate,
-        cargoCategory: goodsType as any,
-        goodsDescription: description || `${goodsType} (${weightKg} kg)`,
-        weightKg,
-        volumeM3: 20,
-        requiredTruckType: selectedTruckCategory.name as any,
-        budgetMax: estimatedPrice,
-        specialRequirements: ['Weatherproof Tarpaulin', 'Verified Driver'],
-        isUrgent: false,
-      });
-    }
+    try {
+      if (truckIdToBook) {
+        // Direct booking
+        await bookTruckDirectly(truckIdToBook, {
+          originCity: pickupCity,
+          originAddress: pickupAddress || `${pickupCity} Main Cargo Gate`,
+          destinationCity: destCity,
+          destinationAddress: destAddress || `${destCity} Central Delivery Yard`,
+          cargoCategory: goodsType as any,
+          weightKg,
+          pickupDate,
+          estimatedDeliveryDate: new Date(Date.now() + 86400000 * 2).toISOString().split('T')[0],
+          customerNotes: description,
+          customerId: user?.id || 'usr-cust-1',
+          customerName: customerName || user?.name || 'Shipper',
+          customerPhone: customerPhone || user?.phone || '+91 98540 12345',
+        });
+      } else {
+        // Post load request
+        await createLoadRequest({
+          customerId: user?.id || 'usr-guest',
+          customerName: customerName || user?.name || 'Shipper',
+          customerPhone: customerPhone || user?.phone || '+91 98540 12345',
+          customerEmail: user?.email || 'shipper@superfast.in',
+          originCity: pickupCity,
+          originAddress: pickupAddress || `${pickupCity} Cargo Hub`,
+          destinationCity: destCity,
+          destinationAddress: destAddress || `${destCity} Transport Hub`,
+          pickupDate,
+          cargoCategory: goodsType as any,
+          goodsDescription: description || `${goodsType} (${weightKg} kg)`,
+          weightKg,
+          volumeM3: 20,
+          requiredTruckType: selectedTruckCategory.name as any,
+          budgetMax: estimatedPrice,
+          specialRequirements: ['Weatherproof Tarpaulin', 'Verified Driver'],
+          isUrgent: false,
+        });
+      }
 
-    setTimeout(() => {
-      setIsSubmitting(false);
       setBookingSuccess(true);
+    } catch (err: any) {
       addToast({
-        type: 'success',
-        title: 'Booking Placed Successfully!',
-        message: 'Your truck booking has been confirmed with our Assam dispatch center.',
+        type: 'error',
+        title: 'Booking Error',
+        message: err.message || 'Could not communicate with backend',
       });
-    }, 600);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (

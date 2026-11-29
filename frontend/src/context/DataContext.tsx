@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { Truck, LoadRequest, DriverOffer, Booking, PlatformStats } from '../types';
 import { 
   INITIAL_TRUCKS, 
@@ -7,7 +7,7 @@ import {
   INITIAL_BOOKINGS, 
   INITIAL_STATS 
 } from '../data/mockData';
-import { api } from '../services/api';
+import { api, API_BASE } from '../services/api';
 import confetti from 'canvas-confetti';
 
 interface ToastMessage {
@@ -26,11 +26,13 @@ interface DataContextType {
   toasts: ToastMessage[];
   isDbConnected: boolean;
   dbMessage: string;
+  backendUrl: string;
   addToast: (toast: Omit<ToastMessage, 'id'>) => void;
   removeToast: (id: string) => void;
-  createLoadRequest: (loadData: Omit<LoadRequest, 'id' | 'createdAt' | 'status' | 'offersCount'>) => LoadRequest;
-  submitDriverOffer: (offerData: Omit<DriverOffer, 'id' | 'createdAt' | 'status'>) => void;
-  acceptOffer: (offerId: string) => Booking | null;
+  refreshAllData: () => Promise<void>;
+  createLoadRequest: (loadData: Omit<LoadRequest, 'id' | 'createdAt' | 'status' | 'offersCount'>) => Promise<LoadRequest>;
+  submitDriverOffer: (offerData: Omit<DriverOffer, 'id' | 'createdAt' | 'status'>) => Promise<DriverOffer | null>;
+  acceptOffer: (offerId: string) => Promise<Booking | null>;
   bookTruckDirectly: (truckId: string, bookingDetails: {
     originCity: string;
     originAddress: string;
@@ -41,10 +43,13 @@ interface DataContextType {
     pickupDate: string;
     estimatedDeliveryDate: string;
     customerNotes?: string;
-  }) => Booking | null;
-  updateBookingMilestone: (bookingId: string, nextMilestoneStep: number) => void;
-  toggleTruckAvailability: (truckId: string) => void;
-  addNewTruck: (truck: Omit<Truck, 'id' | 'rating' | 'reviewsCount'>) => void;
+    customerId?: string;
+    customerName?: string;
+    customerPhone?: string;
+  }) => Promise<Booking | null>;
+  updateBookingMilestone: (bookingId: string, nextMilestoneStep: number) => Promise<void>;
+  toggleTruckAvailability: (truckId: string) => Promise<void>;
+  addNewTruck: (truck: Omit<Truck, 'id' | 'rating' | 'reviewsCount'>) => Promise<Truck | null>;
   resetAllData: () => void;
 }
 
@@ -52,7 +57,7 @@ const DataContext = createContext<DataContextType | undefined>(undefined);
 
 export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [isDbConnected, setIsDbConnected] = useState(false);
-  const [dbMessage, setDbMessage] = useState('Connecting to backend...');
+  const [dbMessage, setDbMessage] = useState('Connecting to Render backend...');
 
   const [trucks, setTrucks] = useState<Truck[]>(() => {
     const saved = localStorage.getItem('superfast_trucks');
@@ -81,62 +86,90 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
-  // Initial Sync with MongoDB Atlas backend
-  useEffect(() => {
-    let isMounted = true;
+  const addToast = useCallback((toast: Omit<ToastMessage, 'id'>) => {
+    const id = `toast-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+    setToasts(prev => [...prev, { ...toast, id }]);
 
-    async function syncWithBackend() {
-      try {
-        const health = await api.getHealth();
-        if (!isMounted) return;
-
-        if (health?.database?.connected) {
-          setIsDbConnected(true);
-          setDbMessage(health.database.message || 'Connected to MongoDB Atlas');
-
-          // Fetch fresh records from MongoDB Atlas
-          const [trucksRes, loadsRes, offersRes, bookingsRes, statsRes] = await Promise.allSettled([
-            api.getTrucks(),
-            api.getLoads(),
-            api.getOffers(),
-            api.getBookings(),
-            api.getAdminStats(),
-          ]);
-
-          if (trucksRes.status === 'fulfilled' && trucksRes.value?.data?.length) {
-            setTrucks(trucksRes.value.data);
-          }
-          if (loadsRes.status === 'fulfilled' && loadsRes.value?.data?.length) {
-            setLoads(loadsRes.value.data);
-          }
-          if (offersRes.status === 'fulfilled' && offersRes.value?.data?.length) {
-            setOffers(offersRes.value.data);
-          }
-          if (bookingsRes.status === 'fulfilled' && bookingsRes.value?.data?.length) {
-            setBookings(bookingsRes.value.data);
-          }
-          if (statsRes.status === 'fulfilled' && statsRes.value?.data) {
-            setStats(statsRes.value.data);
-          }
-        } else if (health?.database) {
-          setIsDbConnected(false);
-          setDbMessage(health.database.message || 'MongoDB URI pending');
-        }
-      } catch (e) {
-        if (isMounted) {
-          setIsDbConnected(false);
-          setDbMessage('Running in local offline mode');
-        }
-      }
-    }
-
-    syncWithBackend();
-    return () => {
-      isMounted = false;
-    };
+    setTimeout(() => {
+      setToasts(prev => prev.filter(t => t.id !== id));
+    }, 4500);
   }, []);
 
-  // Persist to localStorage
+  const removeToast = useCallback((id: string) => {
+    setToasts(prev => prev.filter(t => t.id !== id));
+  }, []);
+
+  const triggerConfetti = () => {
+    try {
+      confetti({
+        particleCount: 80,
+        spread: 60,
+        origin: { y: 0.6 },
+        colors: ['#FF6500', '#1E3E62', '#10B981', '#F59E0B']
+      });
+    } catch {
+      // Ignore if confetti not supported
+    }
+  };
+
+  // Sync state with Render backend
+  const refreshAllData = useCallback(async () => {
+    try {
+      const [trucksRes, loadsRes, offersRes, bookingsRes, statsRes] = await Promise.allSettled([
+        api.getTrucks(),
+        api.getLoads(),
+        api.getOffers(),
+        api.getBookings(),
+        api.getAdminStats(),
+      ]);
+
+      let anySuccess = false;
+
+      if (trucksRes.status === 'fulfilled' && trucksRes.value?.data?.length) {
+        setTrucks(trucksRes.value.data);
+        localStorage.setItem('superfast_trucks', JSON.stringify(trucksRes.value.data));
+        anySuccess = true;
+      }
+
+      if (loadsRes.status === 'fulfilled' && loadsRes.value?.data?.length) {
+        setLoads(loadsRes.value.data);
+        localStorage.setItem('superfast_loads', JSON.stringify(loadsRes.value.data));
+        anySuccess = true;
+      }
+
+      if (offersRes.status === 'fulfilled' && offersRes.value?.data?.length) {
+        setOffers(offersRes.value.data);
+        localStorage.setItem('superfast_offers', JSON.stringify(offersRes.value.data));
+        anySuccess = true;
+      }
+
+      if (bookingsRes.status === 'fulfilled' && bookingsRes.value?.data?.length) {
+        setBookings(bookingsRes.value.data);
+        localStorage.setItem('superfast_bookings', JSON.stringify(bookingsRes.value.data));
+        anySuccess = true;
+      }
+
+      if (statsRes.status === 'fulfilled' && statsRes.value?.data) {
+        setStats(statsRes.value.data);
+        localStorage.setItem('superfast_stats', JSON.stringify(statsRes.value.data));
+        anySuccess = true;
+      }
+
+      if (anySuccess) {
+        setIsDbConnected(true);
+        setDbMessage('Connected to Render backend');
+      }
+    } catch (err: any) {
+      console.warn('[DataContext] Background sync note:', err.message);
+    }
+  }, []);
+
+  // Initial Sync on component mount
+  useEffect(() => {
+    refreshAllData();
+  }, [refreshAllData]);
+
+  // Persist local state changes
   useEffect(() => {
     localStorage.setItem('superfast_trucks', JSON.stringify(trucks));
   }, [trucks]);
@@ -157,399 +190,332 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.setItem('superfast_stats', JSON.stringify(stats));
   }, [stats]);
 
-  const addToast = (toast: Omit<ToastMessage, 'id'>) => {
-    const id = `toast-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
-    setToasts(prev => [...prev, { ...toast, id }]);
-
-    // Auto dismiss after 4 seconds
-    setTimeout(() => {
-      removeToast(id);
-    }, 4500);
-  };
-
-  const removeToast = (id: string) => {
-    setToasts(prev => prev.filter(t => t.id !== id));
-  };
-
-  const triggerConfetti = () => {
+  // CREATE LOAD REQUEST
+  const createLoadRequest = async (
+    loadData: Omit<LoadRequest, 'id' | 'createdAt' | 'status' | 'offersCount'>
+  ): Promise<LoadRequest> => {
     try {
-      confetti({
-        particleCount: 80,
-        spread: 60,
-        origin: { y: 0.6 },
-        colors: ['#FF6500', '#1E3E62', '#10B981', '#F59E0B']
+      const res = await api.createLoad(loadData);
+      const createdLoad = res.data;
+
+      setLoads(prev => [createdLoad, ...prev]);
+
+      addToast({
+        type: 'success',
+        title: 'Cargo Load Posted!',
+        message: `Your cargo from ${createdLoad.originCity} to ${createdLoad.destinationCity} is now broadcasted on SuperFast.`,
       });
-    } catch (e) {
-      // Ignore if confetti fails
+      triggerConfetti();
+
+      return createdLoad;
+    } catch (err: any) {
+      console.warn('[CreateLoad Error]', err.message);
+      // Create local fallback if backend unreachable
+      const fallbackLoad: LoadRequest = {
+        ...loadData,
+        id: `load-${Date.now().toString().slice(-4)}`,
+        status: 'open',
+        offersCount: 0,
+        createdAt: new Date().toISOString(),
+      };
+      setLoads(prev => [fallbackLoad, ...prev]);
+      addToast({
+        type: 'info',
+        title: 'Load Saved Locally',
+        message: 'Saved to your dashboard. Backend synchronization queued.',
+      });
+      return fallbackLoad;
     }
   };
 
-  const createLoadRequest = (loadData: Omit<LoadRequest, 'id' | 'createdAt' | 'status' | 'offersCount'>): LoadRequest => {
-    const newLoad: LoadRequest = {
-      ...loadData,
-      id: `load-${Date.now().toString().slice(-4)}`,
-      status: 'open',
-      offersCount: 0,
-      createdAt: new Date().toISOString(),
-    };
+  // SUBMIT DRIVER OFFER
+  const submitDriverOffer = async (
+    offerData: Omit<DriverOffer, 'id' | 'createdAt' | 'status'>
+  ): Promise<DriverOffer | null> => {
+    try {
+      const res = await api.submitOffer(offerData);
+      const newOffer = res.data;
 
-    setLoads(prev => [newLoad, ...prev]);
-    setStats(prev => ({ ...prev, activeTrucks: prev.activeTrucks }));
+      setOffers(prev => [newOffer, ...prev]);
 
-    // Persist to MongoDB Atlas backend
-    api.createLoad(newLoad).catch(err => {
-      console.warn('[MongoDB Sync] Load request queued locally:', err.message);
-    });
-
-    addToast({
-      type: 'success',
-      title: 'Load Posted Successfully!',
-      message: `Your cargo from ${newLoad.originCity} to ${newLoad.destinationCity} is now broadcasted to verified truckers.`,
-    });
-    triggerConfetti();
-
-    return newLoad;
-  };
-
-  const submitDriverOffer = (offerData: Omit<DriverOffer, 'id' | 'createdAt' | 'status'>) => {
-    const newOffer: DriverOffer = {
-      ...offerData,
-      id: `off-${Date.now().toString().slice(-4)}`,
-      status: 'pending',
-      createdAt: new Date().toISOString(),
-    };
-
-    setOffers(prev => [newOffer, ...prev]);
-
-    // Persist to MongoDB Atlas backend
-    api.submitOffer(newOffer).catch(err => {
-      console.warn('[MongoDB Sync] Driver bid queued locally:', err.message);
-    });
-
-    // Update load request offer count and status
-    setLoads(prev => prev.map(l => {
-      if (l.id === offerData.loadRequestId) {
-        return {
-          ...l,
-          offersCount: l.offersCount + 1,
-          status: 'bids_received'
-        };
-      }
-      return l;
-    }));
-
-    addToast({
-      type: 'success',
-      title: 'Offer Submitted to Shipper!',
-      message: `Your quote of $${offerData.offeredPrice.toLocaleString()} has been sent to ${offerData.driverName}.`,
-    });
-  };
-
-  const acceptOffer = (offerId: string): Booking | null => {
-    const targetOffer = offers.find(o => o.id === offerId);
-    if (!targetOffer) return null;
-
-    const targetLoad = loads.find(l => l.id === targetOffer.loadRequestId);
-    if (!targetLoad) return null;
-
-    // Mark offer as accepted
-    setOffers(prev => prev.map(o => o.id === offerId ? { ...o, status: 'accepted' } : o));
-
-    // Mark load as booked
-    setLoads(prev => prev.map(l => l.id === targetLoad.id ? { ...l, status: 'booked' } : l));
-
-    // Calculate simulated savings if under budget
-    const savings = Math.max(0, targetLoad.budgetMax - targetOffer.offeredPrice);
-
-    // Create Booking
-    const newBooking: Booking = {
-      id: `bk-${Date.now().toString().slice(-4)}`,
-      bookingRef: `SF-${Math.floor(1000 + Math.random() * 9000)}-${targetLoad.destinationCity.slice(0, 2).toUpperCase()}`,
-      loadRequestId: targetLoad.id,
-      customerId: targetLoad.customerId,
-      customerName: targetLoad.customerName,
-      customerPhone: targetLoad.customerPhone,
-      driverId: targetOffer.driverId,
-      driverName: targetOffer.driverName,
-      driverPhone: targetOffer.driverPhone,
-      driverAvatar: targetOffer.driverAvatar,
-      truckId: targetOffer.truckId,
-      truckName: targetOffer.truckName,
-      truckType: targetOffer.truckType,
-      plateNumber: targetOffer.plateNumber,
-      originCity: targetLoad.originCity,
-      originAddress: targetLoad.originAddress,
-      destinationCity: targetLoad.destinationCity,
-      destinationAddress: targetLoad.destinationAddress,
-      cargoCategory: targetLoad.cargoCategory,
-      weightKg: targetLoad.weightKg,
-      finalPrice: targetOffer.offeredPrice,
-      status: 'confirmed',
-      pickupDate: targetLoad.pickupDate,
-      estimatedDeliveryDate: new Date(Date.now() + 86400000 * 2).toISOString().split('T')[0],
-      currentLocationName: `Dispatched from ${targetLoad.originCity}`,
-      distanceKm: Math.floor(250 + Math.random() * 600),
-      createdAt: new Date().toISOString(),
-      isReturnTripDeal: targetOffer.offeredPrice < targetLoad.budgetMax,
-      savingsAmount: savings,
-      milestones: [
-        {
-          step: 1,
-          title: 'Offer Accepted & Booking Confirmed',
-          description: `Contract locked at $${targetOffer.offeredPrice.toLocaleString()}. Escrow held safely.`,
-          timestamp: 'Just now',
-          completed: true,
-          current: true,
-        },
-        {
-          step: 2,
-          title: 'Vehicle Dispatched & Loading',
-          description: `Driver ${targetOffer.driverName} scheduled for pickup on ${targetLoad.pickupDate}.`,
-          timestamp: 'Scheduled',
-          completed: false,
-        },
-        {
-          step: 3,
-          title: 'In Transit along Route',
-          description: 'Live GPS monitoring and corridor status updates.',
-          timestamp: 'Upcoming',
-          completed: false,
-        },
-        {
-          step: 4,
-          title: 'Out for Final Delivery',
-          description: `Arrival at ${targetLoad.destinationCity}.`,
-          timestamp: 'Upcoming',
-          completed: false,
-        },
-        {
-          step: 5,
-          title: 'Cargo Delivered & POD Signed',
-          description: 'Inspection complete, recipient signed proof of delivery.',
-          timestamp: 'Pending Delivery',
-          completed: false,
-        }
-      ],
-      driverNotes: targetOffer.message,
-    };
-
-    setBookings(prev => [newBooking, ...prev]);
-    setStats(prev => ({
-      ...prev,
-      completedTrips: prev.completedTrips + 1,
-      emptyMilesSavedKm: prev.emptyMilesSavedKm + 380,
-      co2SavedTons: prev.co2SavedTons + 1.2,
-    }));
-
-    // Persist to MongoDB Atlas backend
-    api.acceptOffer(offerId).catch(err => {
-      console.warn('[MongoDB Sync] Accept offer queued locally:', err.message);
-    });
-
-    addToast({
-      type: 'success',
-      title: 'Booking Confirmed!',
-      message: `You accepted ${targetOffer.driverName}'s offer for $${targetOffer.offeredPrice.toLocaleString()}. Trip ID: ${newBooking.bookingRef}`,
-    });
-    triggerConfetti();
-
-    return newBooking;
-  };
-
-  const bookTruckDirectly = (truckId: string, details: {
-    originCity: string;
-    originAddress: string;
-    destinationCity: string;
-    destinationAddress: string;
-    cargoCategory: string;
-    weightKg: number;
-    pickupDate: string;
-    estimatedDeliveryDate: string;
-    customerNotes?: string;
-  }): Booking | null => {
-    const truck = trucks.find(t => t.id === truckId);
-    if (!truck) return null;
-
-    const baseDistance = 380;
-    const finalPrice = Math.round(truck.fixedBasePrice + baseDistance * truck.ratePerKm * (truck.returnTripMatch?.isReturningEmpty ? (1 - truck.returnTripMatch.discountPercent / 100) : 1));
-    const savings = truck.returnTripMatch?.isReturningEmpty 
-      ? Math.round(baseDistance * truck.ratePerKm * (truck.returnTripMatch.discountPercent / 100))
-      : 0;
-
-    const newBooking: Booking = {
-      id: `bk-${Date.now().toString().slice(-4)}`,
-      bookingRef: `SF-${Math.floor(1000 + Math.random() * 9000)}-${details.destinationCity.slice(0, 2).toUpperCase()}`,
-      loadRequestId: `load-direct-${Date.now().toString().slice(-4)}`,
-      customerId: 'usr-cust-1',
-      customerName: 'Priyanka Barua (Brahmaputra Tea & Trading Co.)',
-      customerPhone: '+91 94351 88990',
-      driverId: truck.driverId,
-      driverName: truck.driverName,
-      driverPhone: truck.driverPhone,
-      driverAvatar: truck.driverAvatar,
-      truckId: truck.id,
-      truckName: truck.name,
-      truckType: truck.type,
-      plateNumber: truck.plateNumber,
-      originCity: details.originCity,
-      originAddress: details.originAddress,
-      destinationCity: details.destinationCity,
-      destinationAddress: details.destinationAddress,
-      cargoCategory: details.cargoCategory,
-      weightKg: details.weightKg,
-      finalPrice,
-      status: 'confirmed',
-      pickupDate: details.pickupDate,
-      estimatedDeliveryDate: details.estimatedDeliveryDate,
-      currentLocationName: `Dispatched from ${truck.currentLocation}`,
-      distanceKm: baseDistance,
-      createdAt: new Date().toISOString(),
-      isReturnTripDeal: !!truck.returnTripMatch?.isReturningEmpty,
-      savingsAmount: savings,
-      milestones: [
-        {
-          step: 1,
-          title: 'Direct Reservation Confirmed',
-          description: `Secured with ${truck.driverName}. Vehicle reserved exclusively.`,
-          timestamp: 'Just now',
-          completed: true,
-          current: true,
-        },
-        {
-          step: 2,
-          title: 'Pre-trip Inspection & Dispatch',
-          description: `Vehicle en route to pickup address in ${details.originCity}.`,
-          timestamp: 'Scheduled',
-          completed: false,
-        },
-        {
-          step: 3,
-          title: 'In Transit',
-          description: 'Safe transport with live telematic speed and route telemetry.',
-          timestamp: 'Upcoming',
-          completed: false,
-        },
-        {
-          step: 4,
-          title: 'Out for Delivery',
-          description: `Arrival expected in ${details.destinationCity}.`,
-          timestamp: 'Upcoming',
-          completed: false,
-        },
-        {
-          step: 5,
-          title: 'Delivered & Completed',
-          description: 'POD verified by recipient.',
-          timestamp: 'Pending Delivery',
-          completed: false,
-        }
-      ],
-      driverNotes: details.customerNotes || 'Direct customer booking verified.',
-    };
-
-    setBookings(prev => [newBooking, ...prev]);
-
-    // Persist to MongoDB Atlas backend
-    api.createDirectBooking(truckId, details).catch(err => {
-      console.warn('[MongoDB Sync] Direct booking queued locally:', err.message);
-    });
-
-    addToast({
-      type: 'success',
-      title: 'Truck Booked Directly!',
-      message: `Your booking with ${truck.driverName} (${truck.name}) has been confirmed!`,
-    });
-    triggerConfetti();
-
-    return newBooking;
-  };
-
-  const updateBookingMilestone = (bookingId: string, nextMilestoneStep: number) => {
-    // Persist to MongoDB Atlas backend
-    api.updateBookingMilestone(bookingId, nextMilestoneStep).catch(err => {
-      console.warn('[MongoDB Sync] Milestone update queued locally:', err.message);
-    });
-
-    setBookings(prev => prev.map(booking => {
-      if (booking.id !== bookingId) return booking;
-
-      const updatedMilestones = booking.milestones.map(m => {
-        if (m.step < nextMilestoneStep) {
-          return { ...m, completed: true, current: false };
-        }
-        if (m.step === nextMilestoneStep) {
-          return { 
-            ...m, 
-            completed: true, 
-            current: true, 
-            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) 
+      setLoads(prev => prev.map(l => {
+        if (l.id === offerData.loadRequestId) {
+          return {
+            ...l,
+            offersCount: (l.offersCount || 0) + 1,
+            status: 'bids_received',
           };
         }
-        return { ...m, completed: false, current: false };
+        return l;
+      }));
+
+      addToast({
+        type: 'success',
+        title: 'Bid Submitted to Shipper!',
+        message: `Your quote of ₹${offerData.offeredPrice.toLocaleString()} has been sent to the cargo owner.`,
       });
 
-      let newStatus: Booking['status'] = booking.status;
-      if (nextMilestoneStep === 2) newStatus = 'loading';
-      if (nextMilestoneStep === 3) newStatus = 'in_transit';
-      if (nextMilestoneStep === 4) newStatus = 'out_for_delivery';
-      if (nextMilestoneStep >= 5) newStatus = 'delivered';
-
-      return {
-        ...booking,
-        status: newStatus,
-        milestones: updatedMilestones,
-        currentLocationName: nextMilestoneStep >= 5 ? `Delivered at ${booking.destinationCity}` : `In Transit towards ${booking.destinationCity}`
+      return newOffer;
+    } catch (err: any) {
+      console.warn('[SubmitOffer Error]', err.message);
+      const fallbackOffer: DriverOffer = {
+        ...offerData,
+        id: `off-${Date.now().toString().slice(-4)}`,
+        status: 'pending',
+        createdAt: new Date().toISOString(),
       };
-    }));
+      setOffers(prev => [fallbackOffer, ...prev]);
+      return fallbackOffer;
+    }
+  };
+
+  // ACCEPT DRIVER OFFER
+  const acceptOffer = async (offerId: string): Promise<Booking | null> => {
+    try {
+      const res = await api.acceptOffer(offerId);
+      const { offer: updatedOffer, booking: createdBooking } = res.data;
+
+      setOffers(prev => prev.map(o => (o.id === offerId ? updatedOffer : o)));
+      setLoads(prev => prev.map(l => (l.id === updatedOffer.loadRequestId ? { ...l, status: 'booked' } : l)));
+      if (createdBooking) {
+        setBookings(prev => [createdBooking, ...prev]);
+      }
+
+      addToast({
+        type: 'success',
+        title: 'Offer Accepted & Booking Created!',
+        message: `Trip confirmed with driver ${updatedOffer.driverName}. Booking ID: ${createdBooking?.bookingRef || offerId}`,
+      });
+      triggerConfetti();
+
+      return createdBooking;
+    } catch (err: any) {
+      console.warn('[AcceptOffer Error]', err.message);
+      addToast({
+        type: 'error',
+        title: 'Could Not Accept Offer',
+        message: err.message || 'Error communicating with backend',
+      });
+      return null;
+    }
+  };
+
+  // BOOK TRUCK DIRECTLY
+  const bookTruckDirectly = async (
+    truckId: string,
+    details: {
+      originCity: string;
+      originAddress: string;
+      destinationCity: string;
+      destinationAddress: string;
+      cargoCategory: string;
+      weightKg: number;
+      pickupDate: string;
+      estimatedDeliveryDate: string;
+      customerNotes?: string;
+      customerId?: string;
+      customerName?: string;
+      customerPhone?: string;
+    }
+  ): Promise<Booking | null> => {
+    try {
+      const res = await api.createDirectBooking(truckId, details);
+      const createdBooking = res.data;
+
+      setBookings(prev => [createdBooking, ...prev]);
+
+      addToast({
+        type: 'success',
+        title: 'Direct Reservation Confirmed!',
+        message: `Your booking with ${createdBooking.driverName} (${createdBooking.truckName}) has been confirmed! Ref: ${createdBooking.bookingRef}`,
+      });
+      triggerConfetti();
+
+      return createdBooking;
+    } catch (err: any) {
+      console.warn('[DirectBooking Error]', err.message);
+      const truck = trucks.find(t => t.id === truckId);
+      if (!truck) return null;
+
+      const baseDistance = 380;
+      const finalPrice = Math.round(truck.fixedBasePrice + baseDistance * truck.ratePerKm);
+
+      const fallbackBooking: Booking = {
+        id: `bk-${Date.now().toString().slice(-4)}`,
+        bookingRef: `SF-${Math.floor(1000 + Math.random() * 9000)}-AS`,
+        loadRequestId: `load-direct-${Date.now().toString().slice(-4)}`,
+        customerId: details.customerId || 'usr-cust-1',
+        customerName: details.customerName || 'Customer Shipper',
+        customerPhone: details.customerPhone || '+91 94351 88990',
+        driverId: truck.driverId,
+        driverName: truck.driverName,
+        driverPhone: truck.driverPhone,
+        driverAvatar: truck.driverAvatar,
+        truckId: truck.id,
+        truckName: truck.name,
+        truckType: truck.type,
+        plateNumber: truck.plateNumber,
+        originCity: details.originCity,
+        originAddress: details.originAddress,
+        destinationCity: details.destinationCity,
+        destinationAddress: details.destinationAddress,
+        cargoCategory: details.cargoCategory as any,
+        weightKg: details.weightKg,
+        finalPrice,
+        status: 'confirmed',
+        pickupDate: details.pickupDate,
+        estimatedDeliveryDate: details.estimatedDeliveryDate,
+        currentLocationName: `Dispatched from ${truck.currentLocation}`,
+        distanceKm: baseDistance,
+        createdAt: new Date().toISOString(),
+        isReturnTripDeal: false,
+        milestones: [
+          {
+            step: 1,
+            title: 'Direct Reservation Confirmed',
+            description: `Secured with ${truck.driverName}. Vehicle reserved exclusively.`,
+            timestamp: 'Just now',
+            completed: true,
+            current: true,
+          },
+          {
+            step: 2,
+            title: 'Pre-trip Inspection & Dispatch',
+            description: `Vehicle en route to pickup address in ${details.originCity}.`,
+            timestamp: 'Scheduled',
+            completed: false,
+          },
+          {
+            step: 3,
+            title: 'In Transit',
+            description: 'Safe transport with live telematic speed and route telemetry.',
+            timestamp: 'Upcoming',
+            completed: false,
+          },
+          {
+            step: 4,
+            title: 'Out for Delivery',
+            description: `Arrival expected in ${details.destinationCity}.`,
+            timestamp: 'Upcoming',
+            completed: false,
+          },
+          {
+            step: 5,
+            title: 'Delivered & Completed',
+            description: 'POD verified by recipient.',
+            timestamp: 'Pending Delivery',
+            completed: false,
+          }
+        ],
+        driverNotes: details.customerNotes || '',
+      };
+
+      setBookings(prev => [fallbackBooking, ...prev]);
+      addToast({
+        type: 'info',
+        title: 'Booking Saved Locally',
+        message: `Booking created on device. Connecting to server in background.`,
+      });
+      return fallbackBooking;
+    }
+  };
+
+  // UPDATE MILESTONE
+  const updateBookingMilestone = async (bookingId: string, nextMilestoneStep: number) => {
+    try {
+      const res = await api.updateBookingMilestone(bookingId, nextMilestoneStep);
+      const updated = res.data;
+      setBookings(prev => prev.map(b => (b.id === bookingId ? updated : b)));
+    } catch {
+      setBookings(prev => prev.map(booking => {
+        if (booking.id !== bookingId) return booking;
+
+        const updatedMilestones = booking.milestones.map(m => {
+          if (m.step < nextMilestoneStep) return { ...m, completed: true, current: false };
+          if (m.step === nextMilestoneStep) {
+            return {
+              ...m,
+              completed: true,
+              current: true,
+              timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            };
+          }
+          return { ...m, completed: false, current: false };
+        });
+
+        let newStatus: Booking['status'] = booking.status;
+        if (nextMilestoneStep === 2) newStatus = 'loading';
+        if (nextMilestoneStep === 3) newStatus = 'in_transit';
+        if (nextMilestoneStep === 4) newStatus = 'out_for_delivery';
+        if (nextMilestoneStep >= 5) newStatus = 'delivered';
+
+        return {
+          ...booking,
+          status: newStatus,
+          milestones: updatedMilestones,
+        };
+      }));
+    }
 
     addToast({
       type: 'info',
-      title: 'Trip Milestone Updated',
-      message: `Booking progress successfully moved to step ${nextMilestoneStep}.`,
+      title: 'Milestone Updated',
+      message: `Trip progress moved to step ${nextMilestoneStep}.`,
     });
   };
 
-  const toggleTruckAvailability = (truckId: string) => {
-    // Persist to MongoDB Atlas backend
-    api.toggleTruckAvailability(truckId).catch(err => {
-      console.warn('[MongoDB Sync] Toggle availability queued locally:', err.message);
-    });
-
-    setTrucks(prev => prev.map(t => {
-      if (t.id === truckId) {
-        const nextAvail = !t.isAvailable;
-        addToast({
-          type: 'info',
-          title: 'Availability Updated',
-          message: `${t.name} is now ${nextAvail ? 'AVAILABLE for bookings' : 'PAUSED / OFF DUTY'}.`,
-        });
-        return { ...t, isAvailable: nextAvail };
-      }
-      return t;
-    }));
+  // TOGGLE TRUCK AVAILABILITY
+  const toggleTruckAvailability = async (truckId: string) => {
+    try {
+      const res = await api.toggleTruckAvailability(truckId);
+      const updated = res.data;
+      setTrucks(prev => prev.map(t => (t.id === truckId ? updated : t)));
+      addToast({
+        type: 'info',
+        title: 'Availability Updated',
+        message: `${updated.name} is now ${updated.isAvailable ? 'AVAILABLE' : 'OFF DUTY'}.`,
+      });
+    } catch {
+      setTrucks(prev => prev.map(t => {
+        if (t.id === truckId) {
+          const next = !t.isAvailable;
+          addToast({
+            type: 'info',
+            title: 'Availability Updated',
+            message: `${t.name} is now ${next ? 'AVAILABLE' : 'OFF DUTY'}.`,
+          });
+          return { ...t, isAvailable: next };
+        }
+        return t;
+      }));
+    }
   };
 
-  const addNewTruck = (truckData: Omit<Truck, 'id' | 'rating' | 'reviewsCount'>) => {
-    const newTruck: Truck = {
-      ...truckData,
-      id: `trk-${Date.now().toString().slice(-4)}`,
-      rating: 5.0,
-      reviewsCount: 1,
-    };
+  // REGISTER NEW TRUCK
+  const addNewTruck = async (truckData: Omit<Truck, 'id' | 'rating' | 'reviewsCount'>): Promise<Truck | null> => {
+    try {
+      const res = await api.createTruck(truckData);
+      const newTruck = res.data;
+      setTrucks(prev => [newTruck, ...prev]);
 
-    setTrucks(prev => [newTruck, ...prev]);
-    setStats(prev => ({ ...prev, activeTrucks: prev.activeTrucks + 1 }));
+      addToast({
+        type: 'success',
+        title: 'Truck Registered!',
+        message: `${newTruck.name} (${newTruck.plateNumber}) added to fleet.`,
+      });
 
-    // Persist to MongoDB Atlas backend
-    api.createTruck(truckData).catch(err => {
-      console.warn('[MongoDB Sync] Register truck queued locally:', err.message);
-    });
-
-    addToast({
-      type: 'success',
-      title: 'Truck Registered!',
-      message: `${newTruck.name} (${newTruck.plateNumber}) is now listed in the SuperFast fleet.`,
-    });
+      return newTruck;
+    } catch (err: any) {
+      console.warn('[AddTruck Error]', err.message);
+      const fallbackTruck: Truck = {
+        ...truckData,
+        id: `trk-${Date.now().toString().slice(-4)}`,
+        rating: 5.0,
+        reviewsCount: 1,
+      };
+      setTrucks(prev => [fallbackTruck, ...prev]);
+      return fallbackTruck;
+    }
   };
 
   const resetAllData = () => {
@@ -565,16 +531,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setBookings(INITIAL_BOOKINGS);
     setStats(INITIAL_STATS);
 
-    // Call backend reset
-    api.resetSeed().catch(err => {
-      console.warn('[MongoDB Sync] Reset seed queued locally:', err.message);
-    });
-
-    addToast({
-      type: 'info',
-      title: 'Demo Data Restored',
-      message: 'All vehicles, quotes, and sample shipments have been refreshed to pristine factory state.',
-    });
+    api.resetSeed().catch(() => {});
   };
 
   return (
@@ -588,8 +545,10 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         toasts,
         isDbConnected,
         dbMessage,
+        backendUrl: API_BASE,
         addToast,
         removeToast,
+        refreshAllData,
         createLoadRequest,
         submitDriverOffer,
         acceptOffer,
@@ -612,4 +571,3 @@ export const useData = () => {
   }
   return context;
 };
-

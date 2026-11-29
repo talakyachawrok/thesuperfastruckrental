@@ -40,6 +40,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const role = user?.role || 'customer';
 
+  // Keep localStorage in sync with user state
   useEffect(() => {
     if (user) {
       localStorage.setItem('superfast_auth_user', JSON.stringify(user));
@@ -47,6 +48,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       localStorage.removeItem('superfast_auth_user');
     }
   }, [user]);
+
+  // Verify active JWT token on startup with Render backend
+  useEffect(() => {
+    const token = localStorage.getItem('superfast_token');
+    if (token) {
+      api.getMe()
+        .then((res) => {
+          if (res?.user) {
+            setUser(res.user);
+          }
+        })
+        .catch(() => {
+          console.warn('[Auth] Stale or expired token detected; clearing session');
+          localStorage.removeItem('superfast_token');
+          localStorage.removeItem('superfast_auth_user');
+          setUser(null);
+        });
+    }
+  }, []);
 
   const login = async (
     emailOrPhone: string,
@@ -62,17 +82,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return { success: false, message: 'Could not complete login' };
     } catch (err: any) {
       console.warn('[Auth API] Login error:', err.message);
-
-      // Check if matching demo user for offline or instant demo testing
-      const matched = Object.values(DEMO_USERS).find(
-        (u) => u.email.toLowerCase() === emailOrPhone.toLowerCase()
-      );
-      if (matched && (!password || password === 'superfast123' || password === 'demo123')) {
-        setUser(matched);
-        return { success: true, message: `Signed in with demo profile (${matched.name})` };
-      }
-
-      return { success: false, message: err.message || 'Login failed. Please check your credentials.' };
+      return {
+        success: false,
+        message: err.message || 'Login failed. Please verify your credentials and ensure the backend is available.',
+      };
     }
   };
 

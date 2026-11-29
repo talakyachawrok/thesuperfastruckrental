@@ -91,12 +91,12 @@ export const TruckListingPage: React.FC = () => {
     setSelectedType('All');
     setOnlyReturnDeals(false);
     setOnlyInstantBooking(false);
-    setMaxRatePerKm(3.5);
+    setMaxRatePerKm(150);
     setMinTonnage(0);
     setSortBy('rate_asc');
   };
 
-  const hasActiveFilters = searchCity || selectedType !== 'All' || onlyReturnDeals || onlyInstantBooking || minTonnage > 0 || maxRatePerKm < 3.5;
+  const hasActiveFilters = searchCity || selectedType !== 'All' || onlyReturnDeals || onlyInstantBooking || minTonnage > 0 || maxRatePerKm < 150;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">

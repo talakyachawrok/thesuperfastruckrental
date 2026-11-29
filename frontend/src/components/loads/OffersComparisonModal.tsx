@@ -12,8 +12,8 @@ interface OffersComparisonModalProps {
 export const OffersComparisonModal: React.FC<OffersComparisonModalProps> = ({ load, offers, onClose }) => {
   const { acceptOffer } = useData();
 
-  const handleAccept = (offerId: string) => {
-    acceptOffer(offerId);
+  const handleAccept = async (offerId: string) => {
+    await acceptOffer(offerId);
     onClose();
   };
 
